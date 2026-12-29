@@ -7,6 +7,9 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDesktopServices>
+#include <QDir>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QFile>
 #include <QFileDialog>
 #include <QFutureWatcher>
@@ -20,6 +23,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QMimeData>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QPlainTextEdit>
@@ -40,12 +44,40 @@
 
 using sindre::pack::PackRequest;
 
+class PathDropEdit final : public QLineEdit {
+public:
+    explicit PathDropEdit(bool directoryOnly, QWidget *parent = nullptr)
+        : QLineEdit(parent), directoryOnly_(directoryOnly) {
+        setAcceptDrops(true);
+    }
+
+protected:
+    void dragEnterEvent(QDragEnterEvent *event) override {
+        if (event->mimeData()->hasUrls()) event->acceptProposedAction();
+        else QLineEdit::dragEnterEvent(event);
+    }
+
+    void dropEvent(QDropEvent *event) override {
+        if (!event->mimeData()->hasUrls() || event->mimeData()->urls().isEmpty()) {
+            QLineEdit::dropEvent(event);
+            return;
+        }
+        const auto localPath = event->mimeData()->urls().first().toLocalFile();
+        if (localPath.isEmpty() || (directoryOnly_ && !QDir(localPath).exists())) return;
+        setText(localPath);
+        event->acceptProposedAction();
+    }
+
+private:
+    bool directoryOnly_;
+};
+
 static QLineEdit *pathRow(QFormLayout *form, QWidget *parent, const QString &label,
                           const QString &placeholder, bool directory) {
     auto *row = new QWidget(parent);
     auto *layout = new QHBoxLayout(row);
     layout->setContentsMargins(0, 0, 0, 0);
-    auto *edit = new QLineEdit(row);
+    auto *edit = new PathDropEdit(directory, row);
     edit->setPlaceholderText(placeholder);
     auto *button = new QPushButton(QStringLiteral("选择"), row);
     QObject::connect(button, &QPushButton::clicked, row, [edit, directory, row] {
@@ -87,7 +119,7 @@ static QLineEdit *fileFeatureRow(QFormLayout *form, QWidget *parent, const QStri
     auto *row = new QWidget(parent);
     auto *layout = new QHBoxLayout(row);
     layout->setContentsMargins(0, 0, 0, 0);
-    auto *edit = new QLineEdit(row);
+    auto *edit = new PathDropEdit(false, row);
     edit->setPlaceholderText(placeholder);
     auto *button = new QPushButton(buttonText, row);
     QObject::connect(button, &QPushButton::clicked, row, [edit, row] {
@@ -419,7 +451,7 @@ int main(int argc, char **argv) {
     auto *iconLayout = new QHBoxLayout(iconRow);
     iconLayout->setContentsMargins(0, 0, 0, 0);
     auto *useIcon = new QCheckBox(QStringLiteral("使用图标文件"), iconRow);
-    auto *icon = new QLineEdit(iconRow);
+    auto *icon = new PathDropEdit(false, iconRow);
     icon->setPlaceholderText(QStringLiteral("选择图标文件"));
     auto *iconImport = new QPushButton(QStringLiteral("文件导入"), iconRow);
     iconLayout->addWidget(useIcon);
@@ -430,7 +462,7 @@ int main(int argc, char **argv) {
     auto *versionLayout = new QHBoxLayout(versionRow);
     versionLayout->setContentsMargins(0, 0, 0, 0);
     auto *useVersion = new QCheckBox(QStringLiteral("写入版本信息"), versionRow);
-    auto *version = new QLineEdit(versionRow);
+    auto *version = new PathDropEdit(false, versionRow);
     version->setPlaceholderText(QStringLiteral("选择或编辑版本信息"));
     auto *versionEdit = new QPushButton(QStringLiteral("编辑"), versionRow);
     auto *versionImport = new QPushButton(QStringLiteral("文件导入"), versionRow);
