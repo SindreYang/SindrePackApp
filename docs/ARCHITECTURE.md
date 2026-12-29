@@ -2,13 +2,12 @@
 
 ## Current implementation
 
-The native C++ path is the production implementation:
+The maintained desktop path is the Qt 5 Widgets GUI over the C++ core:
 
 ```text
-Win32 GUI (C++/MSVC) -> pack_core -> SFX backend
+Qt Widgets GUI (C++/MSVC) -> pack_core -> SFX backend
                                          |- Store SFRP2
                                          `- 7z SFRP2ZAR
-Future Qt Widgets GUI -> application service -> pack_core
 ```
 
 Store remains the default compression mode. `PackRequest.compression = "7z"`
