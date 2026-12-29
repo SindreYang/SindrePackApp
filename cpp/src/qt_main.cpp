@@ -21,6 +21,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QPlainTextEdit>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QSpinBox>
 #include <QTabWidget>
@@ -287,7 +288,8 @@ int main(int argc, char **argv) {
     auto *level = comboRow(productionForm, productionPage, QStringLiteral("压缩级别"), {QStringLiteral("极限压缩"), QStringLiteral("标准压缩"), QStringLiteral("极速压缩")});
     auto *compat = comboRow(productionForm, productionPage, QStringLiteral("兼容版本"), {QStringLiteral("默认"), QStringLiteral("XP"), QStringLiteral("Win7"), QStringLiteral("Win10")});
     auto *kernelArgs = textRow(productionForm, productionPage, QStringLiteral("参数"), QStringLiteral("传给内核的参数"));
-    Q_UNUSED(kernel); Q_UNUSED(bits); Q_UNUSED(method); Q_UNUSED(level); Q_UNUSED(compat); Q_UNUSED(kernelArgs);
+    Q_UNUSED(bits);
+    Q_UNUSED(compat);
     tabs->addTab(productionPage, QStringLiteral("制作参数"));
     addChecks(QStringLiteral("运行方式"), {QStringLiteral("开机运行"), QStringLiteral("隐藏运行"), QStringLiteral("请求管理员"), QStringLiteral("允许多开"), QStringLiteral("不等待"), QStringLiteral("兼容算法"), QStringLiteral("等待所有子进程"), QStringLiteral("运行后打开目录")});
     addChecks(QStringLiteral("释放策略"), {QStringLiteral("删除释放文件"), QStringLiteral("自我删除"), QStringLiteral("隐藏释放目录"), QStringLiteral("隐藏释放文件"), QStringLiteral("覆盖现有文件"), QStringLiteral("只读文件"), QStringLiteral("解压前删除目标文件夹"), QStringLiteral("创建快捷方式"), QStringLiteral("排除不需要打包的文件")});
@@ -374,6 +376,10 @@ int main(int argc, char **argv) {
     source->setText(uiSettings.value(QStringLiteral("source")).toString());
     output->setText(uiSettings.value(QStringLiteral("output")).toString());
     entry->setText(uiSettings.value(QStringLiteral("entry")).toString());
+    kernel->setCurrentText(uiSettings.value(QStringLiteral("kernel"), QStringLiteral("PECMD")).toString());
+    method->setCurrentText(uiSettings.value(QStringLiteral("method"), QStringLiteral("7z")).toString());
+    level->setCurrentText(uiSettings.value(QStringLiteral("level"), QStringLiteral("极限压缩")).toString());
+    kernelArgs->setText(uiSettings.value(QStringLiteral("kernelArgs")).toString());
     executeEntry->setChecked(uiSettings.value(QStringLiteral("executeEntry"), true).toBool());
     overwrite->setChecked(uiSettings.value(QStringLiteral("overwrite"), true).toBool());
     topCheck->setChecked(uiSettings.value(QStringLiteral("topMost"), false).toBool());
@@ -386,6 +392,10 @@ int main(int argc, char **argv) {
         uiSettings.setValue(QStringLiteral("source"), source->text());
         uiSettings.setValue(QStringLiteral("output"), output->text());
         uiSettings.setValue(QStringLiteral("entry"), entry->text());
+        uiSettings.setValue(QStringLiteral("kernel"), kernel->currentText());
+        uiSettings.setValue(QStringLiteral("method"), method->currentText());
+        uiSettings.setValue(QStringLiteral("level"), level->currentText());
+        uiSettings.setValue(QStringLiteral("kernelArgs"), kernelArgs->text());
         uiSettings.setValue(QStringLiteral("executeEntry"), executeEntry->isChecked());
         uiSettings.setValue(QStringLiteral("overwrite"), overwrite->isChecked());
         uiSettings.setValue(QStringLiteral("topMost"), topCheck->isChecked());
@@ -466,13 +476,26 @@ int main(int argc, char **argv) {
         }
         PackRequest request;
         request.source_dir = source->text().toStdWString();
-        request.entry_point = entry->text().toStdWString();
+        auto entryPath = std::filesystem::path(entry->text().toStdWString());
+        if (entryPath.is_absolute()) {
+            std::error_code relativeError;
+            entryPath = std::filesystem::relative(entryPath, request.source_dir, relativeError);
+            if (relativeError) entryPath = entryPath.filename();
+        }
+        request.entry_point = entryPath.lexically_normal();
         auto outputPath = std::filesystem::path(output->text().toStdWString());
-        if (outputPath.empty()) outputPath = std::filesystem::path(source->text().toStdWString()) / L"single_file.exe";
+        if (outputPath.empty()) {
+            const auto sourcePath = std::filesystem::path(source->text().toStdWString());
+            outputPath = sourcePath.parent_path() / (sourcePath.filename().wstring() + L"_single.exe");
+        }
         else if (outputPath.extension().empty()) outputPath /= L"single_file.exe";
         request.output_exe = outputPath;
         request.execute_entry = executeEntry->isChecked();
         request.overwrite = overwrite->isChecked();
+        request.kernel = kernel->currentText().toStdWString();
+        request.compression = method->currentText() == QStringLiteral("7z") ? L"7z" : L"store";
+        request.compression_level = level->currentText().toStdWString();
+        request.packer = L"不加壳";
         auto enabled = [&optionChecks](const QString &name, bool fallback = false) {
             return optionChecks.contains(name) ? optionChecks.value(name)->isChecked() : fallback;
         };
@@ -492,6 +515,10 @@ int main(int argc, char **argv) {
         request.popup_url = popupUrl->text().toStdWString();
         request.popup_text = popupText->text().toStdWString();
         if (passwordEnabled->isChecked()) request.archive_password = passwordEdit->text().toStdWString();
+        else {
+            const auto args = kernelArgs->text().split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+            for (const auto &arg : args) request.forwarded_args.push_back(arg.toStdWString());
+        }
         if (useIcon->isChecked()) request.icon_path = icon->text().toStdWString();
         if (useVersion->isChecked()) request.product_version = version->text().toStdWString();
         auto backend = sindre::pack::make_backend(sindre::pack::BackendKind::Sfx);
