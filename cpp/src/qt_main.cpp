@@ -1,6 +1,7 @@
 #include "pack_core.hpp"
 
 #include <QApplication>
+#include <QJsonArray>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
@@ -514,6 +515,15 @@ int main(int argc, char **argv) {
         if (enabled) settings.setValue(key, QCoreApplication::applicationFilePath().replace('/', '\\'));
         else settings.remove(key);
     });
+    if (topCheck->isChecked()) {
+        window.setWindowFlag(Qt::WindowStaysOnTopHint, true);
+        window.show();
+    }
+    if (registerCheck->isChecked()) setShellRegistration(true);
+    {
+        QSettings startupSettings(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"), QSettings::NativeFormat);
+        builderStartup->setChecked(startupSettings.contains(QStringLiteral("SindrePackApp")));
+    }
     tipsCheck->setToolTip(QStringLiteral("显示控件的功能提示"));
     registerCheck->setToolTip(QStringLiteral("将 Sindre Pack 注册到资源管理器右键菜单"));
     const auto startupArguments = QCoreApplication::arguments();
@@ -557,7 +567,19 @@ int main(int argc, char **argv) {
         if (value.isEmpty()) return;
         QJsonObject object{{QStringLiteral("source"), source->text()}, {QStringLiteral("output"), output->text()},
                            {QStringLiteral("entry"), entry->text()}, {QStringLiteral("executeEntry"), executeEntry->isChecked()},
-                           {QStringLiteral("overwrite"), overwrite->isChecked()}};
+                           {QStringLiteral("overwrite"), overwrite->isChecked()}, {QStringLiteral("kernel"), kernel->currentText()},
+                           {QStringLiteral("method"), method->currentText()}, {QStringLiteral("level"), level->currentText()},
+                           {QStringLiteral("kernelArgs"), kernelArgs->text()}, {QStringLiteral("topMost"), topCheck->isChecked()},
+                           {QStringLiteral("registerShell"), registerCheck->isChecked()}, {QStringLiteral("splashPath"), splash->text()},
+                           {QStringLiteral("splashSeconds"), seconds->text()}, {QStringLiteral("popupUrl"), popupUrl->text()},
+                           {QStringLiteral("popupText"), popupText->text()}, {QStringLiteral("passwordEnabled"), passwordEnabled->isChecked()},
+                           {QStringLiteral("password"), passwordEdit->text()}, {QStringLiteral("iconEnabled"), useIcon->isChecked()},
+                           {QStringLiteral("iconPath"), icon->text()}, {QStringLiteral("versionEnabled"), useVersion->isChecked()},
+                           {QStringLiteral("version"), version->text()}};
+        QJsonArray enabledOptions;
+        for (auto it = optionChecks.cbegin(); it != optionChecks.cend(); ++it)
+            if (it.value()->isChecked()) enabledOptions.append(it.key());
+        object.insert(QStringLiteral("options"), enabledOptions);
         QFile file(value);
         if (file.open(QIODevice::WriteOnly)) file.write(QJsonDocument(object).toJson(QJsonDocument::Indented));
     });
@@ -572,6 +594,29 @@ int main(int argc, char **argv) {
         entry->setText(object.value(QStringLiteral("entry")).toString());
         executeEntry->setChecked(object.value(QStringLiteral("executeEntry")).toBool(true));
         overwrite->setChecked(object.value(QStringLiteral("overwrite")).toBool(true));
+        kernel->setCurrentText(object.value(QStringLiteral("kernel")).toString(kernel->currentText()));
+        method->setCurrentText(object.value(QStringLiteral("method")).toString(method->currentText()));
+        level->setCurrentText(object.value(QStringLiteral("level")).toString(level->currentText()));
+        kernelArgs->setText(object.value(QStringLiteral("kernelArgs")).toString());
+        topCheck->setChecked(object.value(QStringLiteral("topMost")).toBool(topCheck->isChecked()));
+        registerCheck->setChecked(object.value(QStringLiteral("registerShell")).toBool(registerCheck->isChecked()));
+        splash->setText(object.value(QStringLiteral("splashPath")).toString());
+        seconds->setText(object.value(QStringLiteral("splashSeconds")).toString(seconds->text()));
+        popupUrl->setText(object.value(QStringLiteral("popupUrl")).toString());
+        popupText->setText(object.value(QStringLiteral("popupText")).toString());
+        passwordEnabled->setChecked(object.value(QStringLiteral("passwordEnabled")).toBool(false));
+        passwordEdit->setText(object.value(QStringLiteral("password")).toString());
+        useIcon->setChecked(object.value(QStringLiteral("iconEnabled")).toBool(false));
+        icon->setText(object.value(QStringLiteral("iconPath")).toString());
+        useVersion->setChecked(object.value(QStringLiteral("versionEnabled")).toBool(false));
+        version->setText(object.value(QStringLiteral("version")).toString());
+        const auto importedOptions = object.value(QStringLiteral("options")).toArray();
+        for (auto it = optionChecks.cbegin(); it != optionChecks.cend(); ++it) {
+            bool enabledOption = false;
+            for (const auto &option : importedOptions)
+                if (option.toString() == it.key()) { enabledOption = true; break; }
+            it.value()->setChecked(enabledOption);
+        }
     });
     QObject::connect(extractButton, &QPushButton::clicked, &window, [&] {
         showManageDialog(&window);
