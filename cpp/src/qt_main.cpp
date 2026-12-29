@@ -228,7 +228,7 @@ int main(int argc, char **argv) {
 
     QWidget window;
     window.setWindowTitle(QStringLiteral("Sindre Pack  ·  单文件制作工具"));
-    window.resize(980, 760);
+    window.resize(980, 520);
     auto *root = new QVBoxLayout(&window);
     root->setContentsMargins(28, 22, 28, 22);
     root->setSpacing(14);
@@ -277,6 +277,8 @@ int main(int argc, char **argv) {
     flags->addStretch();
     form->addRow(QString(), flags);
     quickLayout->addLayout(form);
+    quick->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+    quick->setMaximumHeight(300);
     root->addWidget(quick);
 
     auto *tabs = new QTabWidget(&window);
@@ -307,7 +309,7 @@ int main(int argc, char **argv) {
     Q_UNUSED(bits);
     Q_UNUSED(compat);
     tabs->addTab(productionPage, QStringLiteral("制作参数"));
-    addChecks(QStringLiteral("运行方式"), {QStringLiteral("开机运行"), QStringLiteral("隐藏运行"), QStringLiteral("请求管理员"), QStringLiteral("允许多开"), QStringLiteral("不等待"), QStringLiteral("兼容算法"), QStringLiteral("等待所有子进程"), QStringLiteral("运行后打开目录")});
+    addChecks(QStringLiteral("运行方式"), {QStringLiteral("开机运行"), QStringLiteral("隐藏运行"), QStringLiteral("请求管理员"), QStringLiteral("允许多开"), QStringLiteral("不等待"), QStringLiteral("兼容算法"), QStringLiteral("等待所有子进程"), QStringLiteral("运行后打开目录"), QStringLiteral("防修改")});
     addChecks(QStringLiteral("释放策略"), {QStringLiteral("删除释放文件"), QStringLiteral("自我删除"), QStringLiteral("隐藏释放目录"), QStringLiteral("隐藏释放文件"), QStringLiteral("覆盖现有文件"), QStringLiteral("只读文件"), QStringLiteral("解压前删除目标文件夹"), QStringLiteral("创建快捷方式"), QStringLiteral("排除不需要打包的文件")});
     auto *passwordPage = new QWidget(tabs);
     auto *passwordForm = new QFormLayout(passwordPage);
@@ -452,7 +454,14 @@ int main(int argc, char **argv) {
         const bool visible = !tabs->isVisible();
         tabs->setVisible(visible);
         advancedButton->setText(visible ? QStringLiteral("收起高级设置") : QStringLiteral("高级设置"));
+        auto *window = advancedButton->window();
+        window->resize(window->width(), visible ? 760 : 520);
     });
+
+    auto *progress = new QProgressBar(&window);
+    progress->setRange(0, 100);
+    progress->setValue(0);
+    root->addWidget(progress);
 
     auto *actions = new QHBoxLayout;
     auto *buildButton = new QPushButton(QStringLiteral("制作单文件"), &window);
@@ -461,10 +470,6 @@ int main(int argc, char **argv) {
     actions->addWidget(buildButton);
     actions->addStretch(1);
     root->addLayout(actions);
-    auto *progress = new QProgressBar(&window);
-    progress->setRange(0, 100);
-    progress->setValue(0);
-    root->addWidget(progress);
 
     QObject::connect(saveButton, &QPushButton::clicked, &window, [&] {
         const auto value = QFileDialog::getSaveFileName(&window, QStringLiteral("保存输出文件"),
@@ -539,6 +544,7 @@ int main(int argc, char **argv) {
         request.hide_release_files = enabled(QStringLiteral("隐藏释放文件"));
         request.read_only = enabled(QStringLiteral("只读文件"));
         request.create_shortcut = enabled(QStringLiteral("创建快捷方式"));
+        request.protect_modification = enabled(QStringLiteral("防修改"));
         request.splash_path = splash->text().toStdWString();
         request.popup_url = popupUrl->text().toStdWString();
         request.popup_text = popupText->text().toStdWString();

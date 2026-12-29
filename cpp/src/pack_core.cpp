@@ -63,6 +63,7 @@ constexpr std::uint32_t kRunSelfDelete = 512u;
 constexpr std::uint32_t kRunStartup = 1024u;
 constexpr std::uint32_t kRunSkipEntry = 2048u;
 constexpr std::uint32_t kRunReadOnly = 4096u;
+constexpr std::uint32_t kRunProtect = 8192u;
 
 std::uint32_t runtime_flags_for(const PackRequest& request) {
     std::uint32_t flags = 0;
@@ -79,6 +80,7 @@ std::uint32_t runtime_flags_for(const PackRequest& request) {
     if (request.run_at_startup) flags |= kRunStartup;
     if (!request.execute_entry) flags |= kRunSkipEntry;
     if (request.read_only) flags |= kRunReadOnly;
+    if (request.protect_modification) flags |= kRunProtect;
     return flags;
 }
 
@@ -2072,11 +2074,15 @@ bool extract_sfx_payload(const std::filesystem::path& self,
                 e = L"store SFX 参数数据无效"; return false;
             }
         }
+        uint32_t runtime_flags = 0;
         if (version >= kStoreRuntimeVersion) {
-            uint32_t runtime_flags = 0;
             if (!read_part(in, runtime_flags, pos, end, crc)) {
                 e = L"store SFX 运行选项无效"; return false;
             }
+        }
+        if ((runtime_flags & kRunProtect) != 0) {
+            e = L"该单文件已启用防修改，不能提取或修改";
+            return false;
         }
         std::error_code destination_error;
         std::filesystem::create_directories(destination, destination_error);
@@ -2143,9 +2149,9 @@ bool extract_sfx_payload(const std::filesystem::path& self,
             e = L"7z SFX 参数数据无效"; return false;
         }
     }
+    uint32_t runtime_flags = 0;
     if (version >= 2) {
         uint32_t url_size = 0, popup_size = 0; std::string unused;
-        uint32_t runtime_flags = 0;
         if (!read_part(in, url_size, pos, end, crc) || url_size > kMaxBytes ||
             !read_string(in, unused, url_size, pos, end, crc) ||
             !read_part(in, popup_size, pos, end, crc) || popup_size > kMaxBytes ||
@@ -2153,6 +2159,10 @@ bool extract_sfx_payload(const std::filesystem::path& self,
             !read_part(in, runtime_flags, pos, end, crc)) {
             e = L"7z SFX 通知配置无效"; return false;
         }
+    }
+    if ((runtime_flags & kRunProtect) != 0) {
+        e = L"该单文件已启用防修改，不能提取或修改";
+        return false;
     }
     archive_password.clear();
     if (version >= kArchive7zVersion) {

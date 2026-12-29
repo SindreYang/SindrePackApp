@@ -51,6 +51,7 @@ struct PackRequest {
     bool read_only = false;
     bool open_release_dir = false;
     bool create_shortcut = false;
+    bool protect_modification = false;
     std::vector<std::wstring> forwarded_args;
 };
 
