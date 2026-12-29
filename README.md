@@ -1,79 +1,91 @@
 # Sindre Pack
 
-Sindre Pack is a Windows x64 single-file packaging tool. The supported
-implementation is the native C++/Win32 application under `cpp/`.
+Sindre Pack 是一个面向 Windows x64 的单文件制作工具。
 
-The packaging core is UI-independent. The current Win32 form is the production
-baseline. A Qt Widgets redesign is documented in `docs/UI_DIRECTION.md` and can
-be introduced without changing the core API.
+当前可用版本使用 C++、Win32 和 MSVC 构建。核心打包逻辑与界面分离，后续可以继续使用当前 Win32 界面，也可以换成 Qt、Dear ImGui 或其他实现，而不需要重写打包核心。
 
-## Native C++ implementation
+## 当前功能
 
-The C++ backend provides a native Win32 single-file builder and two payload
-formats:
+- 生成 x64 单文件程序
+- Store 和 7z 两种打包方式
+- 密码保护、隐藏运行、管理员运行、不等待
+- 单实例、开机运行、自我删除和释放目录控制
+- 图标和版本信息导入
+- 拖放选择源目录、入口文件和资源文件
+- 修改和重新封装已有单文件
+- UPX 失败时自动尝试 MPRESS
+- 命令行打包和修改
 
-- `7z` is the graphical default and uses the bundled x64 7-Zip runtime.
-- `store` is a dependency-free store mode.
-- The generated 7z output is a self-contained `SFRP2ZAR` executable. It embeds
-  the matching `7z.exe`, `7z.dll`, manifest and NOTICE as PE resources, checks
-  the archive integrity, extracts to a private directory, and propagates the
-  child exit code.
-- Password protection, hidden execution, administrator launch, no-wait
-  execution, single-instance mode, release-directory visibility, persistent
-  releases, desktop shortcuts, startup registration, self-delete scheduling,
-  drag-and-drop input and x64 entry selection are supported by
-  the native backend.
-- The bundled legacy UPX is attempted first. If it rejects the current MSVC
-  load-configuration format, the build automatically uses the bundled MPRESS
-  compressor so the selected build still completes as a runnable file.
-- ICO and VERSIONINFO imports are supported by `PackRequest` and the main GUI.
+Enigma Virtual Box 没有接入。当前版本统一使用自有的原生 SFX 运行时。
 
-Enigma Virtual Box is intentionally not integrated. UPX is invoked when
-selected and falls back to MPRESS when the bundled legacy UPX cannot process
-the current PE image.
+## 构建
 
-## Build
+需要以下环境：
 
-The project requires CMake 3.24+ and Visual Studio/MSVC. Build the x64 Release
-configuration.
-The build stages the verified 7-Zip runtime and its NOTICE and manifest beside
-the builder and uses the static MSVC runtime (`/MT`) so the native builder does
-not require MSVCP/VCRUNTIME/UCRT DLLs from the target machine.
+- Windows
+- CMake 3.24 或更高版本
+- Visual Studio/MSVC
 
-The current release binary is copied to `sindre-pack-gui.exe` at the repository
-root for direct testing. The maintained release target is x64 only.
+构建 x64 Release 版本：
 
-## Local build assets
-
-The original WCS/AutoApp source package and local runtime bundle are build-time
-assets. They are intentionally excluded from the public repository until their
-redistribution terms are confirmed. Source discovery is isolated in
-`cpp/src/source_assets.cpp`.
-
-## Repository layout
-
-```text
-cpp/                 C++ application and packaging core
-docs/                Architecture and UI direction
-jexchan_source/      Local-only source assets, ignored by Git
-runtime/             Local-only x64 runtime assets, ignored by Git
+```powershell
+cmake -S cpp -B build-msvc -G "Visual Studio 17 2022" -A x64
+cmake --build build-msvc --config Release
 ```
 
-## Command-line smoke test
+生成文件位于 `build-msvc/Release/`。当前发布目标只有 x64。
 
-The native builder also supports a maintenance-friendly headless path:
+## 本地工具资产
+
+`jexchan_source/` 和 `runtime/` 是本地构建资产，不提交到公开仓库。
+
+它们目前仍有用途：
+
+- `jexchan_source/` 提供管理窗口使用的 7z 解压程序，以及 UPX/MPRESS 工具
+- `runtime/` 提供构建时使用的 x64 7z 运行时
+
+如果以后移除 UPX、MPRESS 和外部 7z 解压功能，这两个目录可以进一步缩减，甚至完全移除。当前保留它们是为了不牺牲已有功能。
+
+## 命令行
 
 ```text
-sindre-pack-gui.exe --pack <source-dir> <entry-relative-path> <output.exe> [--store] [--no-run] [--hidden] [--admin] [--startup] [--no-wait] [--self-delete] [--keep-release] [--single-instance] [--open-release] [--hide-dir] [--hide-files] [--readonly] [--password <text>] [--shortcut] [--mpress|--upx]
-sindre-pack-gui.exe --modify <input-sfx.exe> <output.exe> [--password <text>] [--upx]
+sindre-pack-gui.exe --pack <源目录> <入口相对路径> <输出文件.exe> [选项]
+sindre-pack-gui.exe --modify <输入单文件.exe> <输出文件.exe> [选项]
 ```
 
-This path uses the same backend as the graphical 制作 button and is useful for regression tests.
-The `--modify` path extracts a previously generated native SFX, keeps its entry
-point and payload, and writes a new single-file output with the requested
-password or packer settings.
-The management window first extracts native SFRP2 store/7z files directly and
-falls back to the bundled 7-Zip extractor for external 7zSFX files.
+常用选项包括：
 
-7z compression uses the native self-contained `SFRP2ZAR` C++ runtime path. The copied JexChan `7zsd_All.sfx` remains preserved as a source asset, while generated products use the native path so all maintained x64 options share one runtime.
+```text
+--store             使用 Store 模式
+--no-run            解压后不运行入口
+--hidden            隐藏运行
+--admin             请求管理员权限
+--startup           开机运行
+--keep-release      保留释放目录
+--single-instance   限制单实例
+--open-release      运行后打开释放目录
+--hide-dir          隐藏释放目录
+--hide-files        隐藏释放文件
+--readonly          释放文件设置为只读
+--password <文本>   设置密码
+--upx               尝试 UPX，失败时回退到 MPRESS
+```
 
+## 目录结构
+
+```text
+cpp/              C++ 应用和打包核心
+docs/             架构说明和界面设计方向
+jexchan_source/   本地工具资产，不提交 Git
+runtime/          本地 x64 运行时资产，不提交 Git
+```
+
+## 界面方向
+
+当前 Win32 界面是可用基线。后续视觉重构采用 `SindreQtStyle` 作为风格概念，表示配色、间距、字体、控件状态和布局规则，不表示必须使用 Qt。
+
+具体实现可以选择 Qt Widgets、Dear ImGui 或继续使用 Win32。详细说明见 [`docs/UI_DIRECTION.md`](docs/UI_DIRECTION.md)。
+
+## 许可证
+
+项目代码使用 MIT License。`jexchan_source/` 和 `runtime/` 中的第三方或原始工具资产不属于公开仓库内容，使用时请分别确认其授权条款。
