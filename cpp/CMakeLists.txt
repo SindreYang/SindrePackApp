@@ -31,6 +31,22 @@ if(MSVC)
     target_compile_definitions(sindre-pack-gui PRIVATE UNICODE _UNICODE NOMINMAX)
 endif()
 
+# Modern Qt Widgets front end. The legacy Win32 target remains available while
+# the Qt front end is being validated against the original workflow.
+find_package(Qt5 COMPONENTS Widgets QUIET)
+if(Qt5Widgets_FOUND)
+    add_executable(sindre-pack-qt WIN32
+        src/qt_main.cpp
+        resources/main.rc
+    )
+    target_link_libraries(sindre-pack-qt PRIVATE pack_core Qt5::Widgets)
+    target_compile_definitions(sindre-pack-qt PRIVATE UNICODE _UNICODE NOMINMAX)
+    if(MSVC)
+        target_compile_options(sindre-pack-qt PRIVATE $<$<CONFIG:Release>:/W4 /EHsc /utf-8>)
+        target_link_options(sindre-pack-qt PRIVATE $<$<CONFIG:Release>:/SUBSYSTEM:WINDOWS>)
+    endif()
+endif()
+
 # Stage the verified 7-Zip CLI+DLL sidecar beside the native builder. The
 # compression adapter validates this absolute runtime and embeds the matching
 # files into the native 7z output. The release intentionally stages x64 only.
