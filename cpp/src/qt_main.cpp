@@ -10,6 +10,7 @@
 #include <QHBoxLayout>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QHash>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -157,13 +158,17 @@ int main(int argc, char **argv) {
 
     auto *tabs = new QTabWidget(&window);
     tabs->setVisible(false);
-    auto addChecks = [tabs](const QString &name, const QStringList &items) {
+    QHash<QString, QCheckBox *> optionChecks;
+    auto addChecks = [tabs, &optionChecks](const QString &name, const QStringList &items) {
         auto *page = new QWidget(tabs);
         auto *layout = new QGridLayout(page);
         layout->setContentsMargins(22, 20, 22, 20);
         layout->setHorizontalSpacing(40);
         layout->setVerticalSpacing(16);
-        for (int i = 0; i < items.size(); ++i) check(layout, page, items.at(i), i / 2, i % 2);
+        for (int i = 0; i < items.size(); ++i) {
+            auto *box = check(layout, page, items.at(i), i / 2, i % 2);
+            optionChecks.insert(items.at(i), box);
+        }
         layout->setRowStretch((items.size() + 1) / 2, 1);
         tabs->addTab(page, name);
     };
@@ -198,6 +203,8 @@ int main(int argc, char **argv) {
     Q_UNUSED(icon); Q_UNUSED(version);
     tabs->addTab(iconPage, QStringLiteral("图标版本"));
     addChecks(QStringLiteral("配置管理"), {QStringLiteral("工具开机运行"), QStringLiteral("保存数据"), QStringLiteral("右键关联时自动制作"), QStringLiteral("版本"), QStringLiteral("完成后退出"), QStringLiteral("完成后打开目录")});
+    optionChecks.value(QStringLiteral("允许多开"))->setChecked(true);
+    optionChecks.value(QStringLiteral("删除释放文件"))->setChecked(true);
     root->addWidget(tabs, 1);
 
     QObject::connect(advancedButton, &QPushButton::clicked, &window, [tabs, advancedButton] {
@@ -260,6 +267,21 @@ int main(int argc, char **argv) {
         request.output_exe = outputPath;
         request.execute_entry = executeEntry->isChecked();
         request.overwrite = overwrite->isChecked();
+        auto enabled = [&optionChecks](const QString &name, bool fallback = false) {
+            return optionChecks.contains(name) ? optionChecks.value(name)->isChecked() : fallback;
+        };
+        request.run_at_startup = enabled(QStringLiteral("开机运行"));
+        request.hidden_run = enabled(QStringLiteral("隐藏运行"));
+        request.request_admin = enabled(QStringLiteral("请求管理员"));
+        request.allow_multiple = enabled(QStringLiteral("允许多开"), true);
+        request.no_wait = enabled(QStringLiteral("不等待"));
+        request.open_release_dir = enabled(QStringLiteral("运行后打开目录"));
+        request.delete_release = enabled(QStringLiteral("删除释放文件"), true);
+        request.self_delete = enabled(QStringLiteral("自我删除"));
+        request.hide_release_dir = enabled(QStringLiteral("隐藏释放目录"));
+        request.hide_release_files = enabled(QStringLiteral("隐藏释放文件"));
+        request.read_only = enabled(QStringLiteral("只读文件"));
+        request.create_shortcut = enabled(QStringLiteral("创建快捷方式"));
         request.splash_path = splash->text().toStdWString();
         request.popup_url = popupUrl->text().toStdWString();
         request.popup_text = popupText->text().toStdWString();
