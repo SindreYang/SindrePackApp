@@ -28,7 +28,7 @@ Enigma Virtual Box 没有接入。当前版本统一使用自有的原生 SFX �
 构建 x64 Release 版本：
 
 ```powershell
-cmake -S cpp -B build-msvc -G "Visual Studio 17 2022" -A x64
+cmake -S cpp -B build-msvc -A x64
 cmake --build build-msvc --config Release
 ```
 
