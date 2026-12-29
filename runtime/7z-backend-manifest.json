@@ -1,0 +1,37 @@
+{
+  "product": "7-Zip",
+  "version": "26.06",
+  "source": "https://github.com/ip7z/7zip/releases/tag/26.06",
+  "backend": "controlled-cli-resource",
+  "compression_backend": "connected",
+  "files": [
+    {
+      "arch": "x64",
+      "file": "7z.exe",
+      "version": "26.06",
+      "bytes": 574464,
+      "sha256": "dc0493429fe28136fcb177a0e77c9875cbb3b0bff5f2f8eeba4df302e98cef76"
+    },
+    {
+      "arch": "x64",
+      "file": "7z.dll",
+      "version": "26.06",
+      "bytes": 1897984,
+      "sha256": "500db9eb17f3c21b729ba41dd02ecfe1823da05028c7e4ba129084cc74cc364e"
+    },
+    {
+      "arch": "x86",
+      "file": "7z.exe",
+      "version": "26.06",
+      "bytes": 355840,
+      "sha256": "decacebbb5855e69f70874836c69c90a4f589ea7b13772b90c90bd3c61da0edf"
+    },
+    {
+      "arch": "x86",
+      "file": "7z.dll",
+      "version": "26.06",
+      "bytes": 1312256,
+      "sha256": "af55cda37bb7c02b9dbc91786e33d2a86095ce83878fe79a820ea9e22ab1e5b1"
+    }
+  ]
+}

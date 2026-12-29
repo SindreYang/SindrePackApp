@@ -12,7 +12,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STR
 
 add_library(pack_core STATIC
     src/pack_core.cpp
-    src/source_assets.cpp
+    src/runtime_assets.cpp
 )
 target_include_directories(pack_core PUBLIC include)
 
@@ -57,6 +57,7 @@ add_custom_command(TARGET sindre-pack-gui POST_BUILD
             "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/7z-backend-manifest.json"
             "$<TARGET_FILE_DIR:sindre-pack-gui>/runtime/7z-backend-manifest.json"
     VERBATIM)
+
 
 
 

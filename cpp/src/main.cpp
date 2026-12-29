@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "pack_core.hpp"
-#include "source_assets.hpp"
+#include "runtime_assets.hpp"
 
 #define IDD_MAIN 100
 
@@ -182,7 +182,7 @@ void create_controls(HWND h) {
     add_static(h,L"源文件夹：",38,42,66,25,4106); add_combo(h,96,38,376,200,IDC_SOURCE); add_control(h,L"BUTTON",L"目录",BS_PUSHBUTTON,477,38,40,21,IDC_SOURCE_DIR);
     add_static(h,L"保存位置：",38,78,66,25,4109); add_combo(h,96,74,308,200,IDC_SAVE); add_check(h,L"开机运行",410,69,66,30,IDC_STARTUP); add_control(h,L"BUTTON",L"保存文件",BS_PUSHBUTTON,477,74,40,21,IDC_SAVE_FILE);
     add_static(h,L"内核：",38,125,45,25,4113); add_combo(h,74,121,67,200,IDC_KERNEL,{L"PECMD",L"7zSFX"}); add_static(h,L"参数：",165,125,45,25,4115); add_edit(h,202,120,188,23,IDC_PARAMS);
-    add_static(h,L"兼容：",298,125,45,25,4117); add_combo(h,332,121,82,200,IDC_COMPAT,{L"-",L"XP",L"Win7",L"Win10"}); add_static(h,L"加壳：",414,125,45,25,4119); add_combo(h,449,121,67,200,IDC_PACKER,{L"不加壳",L"Mpress",L"UPX压缩"});
+    add_static(h,L"兼容：",298,125,45,25,4117); add_combo(h,332,121,82,200,IDC_COMPAT,{L"-",L"XP",L"Win7",L"Win10"}); add_static(h,L"加壳：",414,125,45,25,4119); add_combo(h,449,121,67,200,IDC_PACKER,{L"不加壳"});
     add_static(h,L"程序位数：",38,160,66,25,4121); add_combo(h,98,156,115,200,IDC_BITS,{L"64位",L"32位",L"32位/64位自适应"}); add_static(h,L"压缩方式：",237,160,70,25,4123); add_combo(h,297,156,50,200,IDC_METHOD,{L"7z",L"cab"}); add_static(h,L"压缩级别：",370,160,70,25,4125); add_combo(h,430,156,86,200,IDC_LEVEL,{L"仅存储",L"极速压缩",L"快速压缩",L"标准压缩",L"最大压缩",L"极限压缩"});
     add_check(h,L"运行：",43,190,55,25,IDC_RUN,true); add_static(h,L"x86：",100,196,38,25,4128); add_combo(h,128,192,90,200,IDC_X86); add_control(h,L"BUTTON",L"选文件",BS_PUSHBUTTON,223,192,40,21,IDC_X86_FILE); add_static(h,L"x64：",283,196,38,25,4131); add_combo(h,312,192,90,200,IDC_X64); add_control(h,L"BUTTON",L"选文件",BS_PUSHBUTTON,407,192,40,21,IDC_X64_FILE); add_check(h,L"开机运行",452,188,66,30,IDC_BOOT);
     add_check(h,L"隐藏运行",38,236,70,30,IDC_HIDE_RUN); add_check(h,L"请求管理员",122,236,80,30,IDC_ADMIN,true); add_check(h,L"兼容算法",219,236,70,30,IDC_COMPAT_ALG,true); add_check(h,L"解压路径",306,236,70,30,IDC_EXTRACT_PATH,false,false); add_check(h,L"附加插入",392,236,48,30,IDC_APPEND,false,false); add_check(h,L"解压进度",452,236,76,30,IDC_PROGRESS,false,false);
@@ -194,7 +194,7 @@ void create_controls(HWND h) {
     add_check(h,L"图标文件：",38,424,77,25,IDC_ICON_FILE,true); add_combo(h,117,427,355,200,IDC_ICON_COMBO); add_control(h,L"BUTTON",L"文件导入",BS_PUSHBUTTON,477,427,60,21,IDC_ICON_IMPORT); add_check(h,L"版本信息：",38,460,77,25,IDC_VERSION,true); add_combo(h,117,463,310,200,IDC_VERSION_COMBO); add_control(h,L"BUTTON",L"编辑",BS_PUSHBUTTON,429,463,47,21,IDC_VERSION_EDIT); add_control(h,L"BUTTON",L"文件导入",BS_PUSHBUTTON,477,463,60,21,IDC_VERSION_IMPORT);
     add_check(h,L"保存数据",22,508,70,21,IDC_SAVE_DATA); add_check(h,L"右键关联时自动制作",104,508,130,21,IDC_AUTO_MAKE); add_check(h,L"版本",246,508,40,21,IDC_VERSION_FLAG); add_control(h,L"BUTTON",L"提取/修改/创建",BS_PUSHBUTTON,265,508,100,28,IDC_MANAGE); add_control(h,L"BUTTON",L"制作",BS_PUSHBUTTON,373,508,55,28,IDC_BUILD); add_control(h,L"BUTTON",L"退出",BS_PUSHBUTTON,436,508,55,28,IDC_EXIT);
     HWND progress=add_control(h,PROGRESS_CLASSW,L"",WS_BORDER,21,530,314,20,IDC_PROGRESS_BAR); SendMessageW(progress,PBM_SETRANGE,0,MAKELPARAM(0,100)); add_check(h,L"完成后退出",342,530,78,21,IDC_EXIT_AFTER); add_check(h,L"完成后打开目录",427,530,101,21,IDC_OPEN_AFTER); add_static(h,L"关于JexChan",490,516,52,20,IDC_ABOUT);
-    add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,23,518,2,4180); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,108,518,2,4181); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,227,518,2,4182); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,365,518,2,4183); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,497,518,2,4184); add_control(h,L"STATIC",L"",SS_ETCHEDVERT,17,23,2,476,4185); add_control(h,L"STATIC",L"",SS_ETCHEDVERT,534,23,2,476,4186); set_text(IDC_PACKER,L"UPX压缩"); set_text(IDC_BITS,L"64位"); set_text(IDC_LEVEL,L"极限压缩"); update_state();
+    add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,23,518,2,4180); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,108,518,2,4181); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,227,518,2,4182); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,365,518,2,4183); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,497,518,2,4184); add_control(h,L"STATIC",L"",SS_ETCHEDVERT,17,23,2,476,4185); add_control(h,L"STATIC",L"",SS_ETCHEDVERT,534,23,2,476,4186); set_text(IDC_PACKER,L"不加壳"); set_text(IDC_BITS,L"64位"); set_text(IDC_LEVEL,L"极限压缩"); update_state();
 }
 
 std::wstring file_version_string(const std::filesystem::path& path) {
@@ -299,7 +299,7 @@ void create_manage_controls(HWND h) {
     add_static(h,L"压缩包：",24,103,60,22,5106); add_combo(h,88,100,340,180,MID_ARCHIVE_PATH); add_control(h,L"BUTTON",L"...",BS_PUSHBUTTON,432,100,42,22,MID_ARCHIVE_PICK); add_check(h,L"自动刷新",476,100,70,22,5107);
     add_static(h,L"修改配置：",24,139,72,22,5108); add_combo(h,88,136,340,180,MID_CONFIG_PATH); add_control(h,L"BUTTON",L"...",BS_PUSHBUTTON,432,136,42,22,MID_CONFIG_PICK); add_check(h,L"自动刷新",476,136,70,22,5109);
     add_static(h,L"SFX：",24,175,62,22,5110); add_combo(h,88,172,340,180,MID_SFX_PATH); add_control(h,L"BUTTON",L"...",BS_PUSHBUTTON,432,172,42,22,MID_SFX_PICK); add_check(h,L"自动刷新",476,172,70,22,5111);
-    add_static(h,L"提取密码：",28,215,72,22,5112); add_edit(h,88,211,340,22,MID_PASSWORD_EDIT); add_combo(h,434,211,107,180,MID_PACKER,{L"     不加壳",L"     UPX压缩"});
+    add_static(h,L"提取密码：",28,215,72,22,5112); add_edit(h,88,211,340,22,MID_PASSWORD_EDIT); add_combo(h,434,211,107,180,MID_PACKER,{L"     不加壳"});
     add_static(h,L"内置SFX：",28,251,60,19,5113); add_check(h,L"x86",88,246,42,22,MID_X86); add_check(h,L"x64",132,246,42,22,MID_X64); add_check(h,L"防止右键修改",222,246,104,22,5114); add_control(h,L"BUTTON",L"提取",BS_AUTORADIOBUTTON|WS_GROUP,372,246,54,22,MID_EXTRACT); add_control(h,L"BUTTON",L"修改/创建",BS_AUTORADIOBUTTON,470,246,83,22,MID_MODIFY); SendDlgItemMessageW(h,MID_EXTRACT,BM_SETCHECK,BST_CHECKED,0);
     add_edit(h,24,285,516,165,MID_SCRIPT); add_static(h,L"提示：可提取 7zSFX 制作的单文件！",44,477,214,22,5115); add_control(h,L"BUTTON",L"开始",BS_PUSHBUTTON,362,472,71,26,MID_START); add_control(h,L"BUTTON",L"关闭",BS_PUSHBUTTON,452,472,71,26,MID_CLOSE);
 }
@@ -412,8 +412,7 @@ void manage_modify_create(HWND h) {
     request.output_exe = output;
     request.compression = L"7z";
     request.compression_level = L"标准压缩";
-    const auto selected_packer = text_of(MID_PACKER);
-    request.packer = selected_packer.find(L"UPX") != std::wstring::npos ? L"UPX压缩" : L"不加壳";
+    request.packer = L"不加壳";
     const auto password = text_of(MID_PASSWORD_EDIT);
     request.archive_password = password.empty() ? original_password : password;
     request.overwrite = true;
@@ -504,8 +503,6 @@ int run_command_line_modify(int argc, LPWSTR* argv) {
     for (int index = 4; index < argc; ++index) {
         if (_wcsicmp(argv[index], L"--password") == 0 && index + 1 < argc) {
             request.archive_password = argv[++index];
-        } else if (_wcsicmp(argv[index], L"--upx") == 0) {
-            request.packer = L"UPX压缩";
         }
     }
     const auto backend = sindre::pack::make_backend(sindre::pack::BackendKind::Sfx);
@@ -548,8 +545,6 @@ int run_command_line_pack() {
         else if (_wcsicmp(argv[index], L"--hide-dir") == 0) request.hide_release_dir = true;
         else if (_wcsicmp(argv[index], L"--hide-files") == 0) request.hide_release_files = true;
         else if (_wcsicmp(argv[index], L"--readonly") == 0) request.read_only = true;
-        else if (_wcsicmp(argv[index], L"--mpress") == 0) request.packer = L"Mpress";
-        else if (_wcsicmp(argv[index], L"--upx") == 0) request.packer = L"UPX压缩";
         else if (_wcsicmp(argv[index], L"--password") == 0 && index + 1 < argc) request.archive_password = argv[++index];
         else if (_wcsicmp(argv[index], L"--shortcut") == 0) request.create_shortcut = true;
     }
@@ -584,6 +579,7 @@ int APIENTRY wWinMain(HINSTANCE instance,HINSTANCE, PWSTR,int) {
     g_dlg=window; SetWindowPos(window,nullptr,0,0,555,603,SWP_NOMOVE|SWP_NOZORDER); create_controls(window); DragAcceptFiles(window,TRUE); ShowWindow(window,SW_SHOW);
     MSG message{}; while(GetMessageW(&message,nullptr,0,0)>0){TranslateMessage(&message);DispatchMessageW(&message);} return static_cast<int>(message.wParam);
 }
+
 
 
 

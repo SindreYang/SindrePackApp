@@ -22,8 +22,7 @@ private temporary directory, validates them, and invokes them by absolute path.
 
 - C++ `SfxBackend` implements Store and 7z.
 - Enigma Virtual Box is outside the supported backend set.
-- UPX is optional and falls back to MPRESS when the bundled legacy tool rejects
-  the current PE image.
+- External packers are not part of the supported build environment.
 
 ## Resource and safety boundaries
 

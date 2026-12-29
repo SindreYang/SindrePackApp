@@ -1,5 +1,5 @@
 #include "pack_core.hpp"
-#include "source_assets.hpp"
+#include "runtime_assets.hpp"
 
 #include <algorithm>
 #include <array>
@@ -1347,51 +1347,9 @@ bool extract_7z_archive(const std::filesystem::path& archive,
 bool apply_requested_packer(const PackRequest& request, const std::filesystem::path& target, std::wstring& error) {
     const auto packer = lower(request.packer);
     if (packer.empty() || packer == L"不加壳" || packer == L"none") return true;
-    const auto assets = discover_source_assets();
-    if (!assets) { error = L"找不到源码包中的加壳工具"; return false; }
-    std::filesystem::path tool;
-    std::wstring arguments;
-    if (packer == L"mpress") {
-        tool = assets->mpress;
-        arguments = L"-i -q -u -s " + quote(target.wstring());
-    } else if (packer == L"upx压缩" || packer == L"upx") {
-        tool = assets->upx;
-        arguments = L"--best --lzma --force " + quote(target.wstring());
-    } else {
-        error = L"暂不支持的加壳方式：" + request.packer;
-        return false;
-    }
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(tool, ec)) {
-        error = L"加壳工具不存在：" + tool.wstring();
-        return false;
-    }
-    DWORD exit_code = 1;
-    std::wstring diagnostics;
-    if (!run_process_capture(tool, quote(tool.wstring()) + L" " + arguments,
-                             target.parent_path(), exit_code, diagnostics, error)) return false;
-    if (exit_code != 0) {
-        // The bundled UPX 3.x rejects the modern MSVC load-configuration
-        // directory. Keep the GUI option usable by falling back to the
-        // bundled MPRESS compressor when that legacy limitation is hit.
-        if (packer == L"upx压缩" || packer == L"upx") {
-            const auto fallback = assets->mpress;
-            if (std::filesystem::is_regular_file(fallback, ec)) {
-                DWORD fallback_code = 1;
-                std::wstring fallback_diagnostics;
-                const std::wstring fallback_args = L"-i -q -u -s " + quote(target.wstring());
-                if (run_process_capture(fallback, quote(fallback.wstring()) + L" " + fallback_args,
-                                        target.parent_path(), fallback_code,
-                                        fallback_diagnostics, error) && fallback_code == 0) {
-                    return true;
-                }
-                diagnostics += L"\r\nUPX fallback MPRESS output:\r\n" + fallback_diagnostics;
-            }
-        }
-        error = L"加壳工具执行失败，退出码 " + std::to_wstring(exit_code) + L"\r\n" + diagnostics;
-        return false;
-    }
-    return true;
+    (void)target;
+    error = L"当前自包含版本不包含外部加壳工具：" + request.packer;
+    return false;
 }
 
 PackResult pack_7z_sfx(const PackRequest& request) {
@@ -2243,6 +2201,7 @@ bool extract_sfx_payload(const std::filesystem::path& self,
     return true;
 }
 } // namespace sindre::pack
+
 
 
 

@@ -9,7 +9,7 @@
 *.user
 *.user.*
 
-# Local source/runtime bundles are kept outside the public source history.
-/jexchan_source/
-/runtime/
+# The x64 runtime is required for a clean checkout build.
+!/runtime/
+!/runtime/**
 
