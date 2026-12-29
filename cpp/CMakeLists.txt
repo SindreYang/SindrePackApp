@@ -31,6 +31,12 @@ if(MSVC)
     target_compile_definitions(sindre-pack-gui PRIVATE UNICODE _UNICODE NOMINMAX)
 endif()
 
+# Runtime assets are declared before both GUI targets so each front end embeds
+# the same verified x64 7-Zip backend.
+set(SINDRE_PACK_RUNTIME_ARCH x64)
+set(SINDRE_PACK_RUNTIME_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/${SINDRE_PACK_RUNTIME_ARCH}")
+configure_file(resources/7z_runtime.rc.in "${CMAKE_CURRENT_BINARY_DIR}/7z_runtime.rc" @ONLY)
+
 # Modern Qt Widgets front end. The legacy Win32 target remains available while
 # the Qt front end is being validated against the original workflow.
 find_package(Qt5 COMPONENTS Widgets QUIET)
@@ -40,11 +46,31 @@ if(Qt5Widgets_FOUND)
         resources/main.rc
     )
     target_link_libraries(sindre-pack-qt PRIVATE pack_core Qt5::Widgets)
+    target_sources(sindre-pack-qt PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/7z_runtime.rc")
     target_compile_definitions(sindre-pack-qt PRIVATE UNICODE _UNICODE NOMINMAX)
     if(MSVC)
         target_compile_options(sindre-pack-qt PRIVATE $<$<CONFIG:Release>:/W4 /EHsc /utf-8>)
         target_link_options(sindre-pack-qt PRIVATE $<$<CONFIG:Release>:/SUBSYSTEM:WINDOWS>)
     endif()
+    add_custom_command(TARGET sindre-pack-qt POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+                "$<TARGET_FILE_DIR:sindre-pack-qt>/runtime/${SINDRE_PACK_RUNTIME_ARCH}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${SINDRE_PACK_RUNTIME_SOURCE}/7z.exe"
+                "$<TARGET_FILE_DIR:sindre-pack-qt>/runtime/${SINDRE_PACK_RUNTIME_ARCH}/7z.exe"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${SINDRE_PACK_RUNTIME_SOURCE}/7z.dll"
+                "$<TARGET_FILE_DIR:sindre-pack-qt>/runtime/${SINDRE_PACK_RUNTIME_ARCH}/7z.dll"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/7zsd_All_${SINDRE_PACK_RUNTIME_ARCH}.sfx"
+                "$<TARGET_FILE_DIR:sindre-pack-qt>/runtime/${SINDRE_PACK_RUNTIME_ARCH}/7zsd_All_${SINDRE_PACK_RUNTIME_ARCH}.sfx"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/NOTICE-7ZIP.txt"
+                "$<TARGET_FILE_DIR:sindre-pack-qt>/runtime/NOTICE-7ZIP.txt"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/7z-backend-manifest.json"
+                "$<TARGET_FILE_DIR:sindre-pack-qt>/runtime/7z-backend-manifest.json"
+        VERBATIM)
 endif()
 
 # Stage the verified 7-Zip CLI+DLL sidecar beside the native builder. The
