@@ -39,20 +39,23 @@ static QLineEdit *pathRow(QFormLayout *form, QWidget *parent, const QString &lab
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
+    app.setStyle(QStringLiteral("Fusion"));
     app.setApplicationName(QStringLiteral("Sindre PackApp"));
     app.setStyleSheet(QStringLiteral(
         "QWidget { font-family: 'Microsoft YaHei'; font-size: 10pt; color: #17324d; }"
+        "QLabel, QCheckBox { background: transparent; }"
         "QMainWindow, QWidget { background: #f5f7fa; }"
         "QGroupBox { background: white; border: 1px solid #d9e2ec; border-radius: 12px; margin-top: 12px; padding: 18px 14px 14px; font-weight: 600; }"
-        "QGroupBox::title { subcontrol-origin: margin; left: 14px; padding: 0 5px; color: #284b70; }"
+        "QGroupBox::title { subcontrol-origin: margin; left: 14px; padding: 0 5px; color: #284b70; background: #f5f7fa; }"
         "QLineEdit, QComboBox { background: white; border: 1px solid #c8d5e3; border-radius: 8px; padding: 8px 10px; min-height: 20px; }"
         "QLineEdit:focus, QComboBox:focus { border: 2px solid #2672ec; }"
         "QPushButton { background: white; border: 1px solid #c8d5e3; border-radius: 8px; padding: 8px 16px; }"
         "QPushButton:hover { border-color: #2672ec; background: #f0f6ff; }"
         "QPushButton#primary { background: #2868e8; color: white; border: none; font-weight: 600; padding: 11px 28px; }"
         "QTabWidget::pane { background: white; border: 1px solid #d9e2ec; border-radius: 10px; }"
-        "QTabBar::tab { padding: 12px 18px; color: #58718d; }"
-        "QTabBar::tab:selected { color: #1769e8; font-weight: 600; border-bottom: 2px solid #1769e8; }"
+        "QTabBar::tab { background: transparent; border: none; padding: 12px 18px; color: #58718d; }"
+        "QTabBar::tab:hover { color: #1769e8; background: #eef5ff; }"
+        "QTabBar::tab:selected { color: #1769e8; font-weight: 600; border: none; border-bottom: 2px solid #1769e8; }"
         "QProgressBar { background: #e7edf4; border: none; border-radius: 5px; height: 10px; text-align: center; }"
         "QProgressBar::chunk { background: #2868e8; border-radius: 5px; }"));
 
