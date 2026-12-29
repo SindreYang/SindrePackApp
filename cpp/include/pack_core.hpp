@@ -53,6 +53,7 @@ struct PackRequest {
     bool open_release_dir = false;
     bool create_shortcut = false;
     bool protect_modification = false;
+    bool prohibit_extract = false;
     std::vector<std::wstring> forwarded_args;
 };
 

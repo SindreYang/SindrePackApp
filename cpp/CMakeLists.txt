@@ -31,7 +31,7 @@ add_executable(sindre-pack-sfx-runner WIN32
     src/sfx_runner.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/7z_runtime.rc"
 )
-target_link_libraries(sindre-pack-sfx-runner PRIVATE pack_core user32 shell32 version ole32 advapi32)
+target_link_libraries(sindre-pack-sfx-runner PRIVATE pack_core user32 shell32 version ole32 advapi32 gdiplus)
 target_compile_definitions(sindre-pack-sfx-runner PRIVATE UNICODE _UNICODE NOMINMAX)
 if(MSVC)
     target_compile_options(sindre-pack-sfx-runner PRIVATE $<$<CONFIG:Release>:/W4 /EHsc /utf-8 /GS->)

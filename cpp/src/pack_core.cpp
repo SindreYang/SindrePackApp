@@ -67,6 +67,7 @@ constexpr std::uint32_t kRunStartup = 1024u;
 constexpr std::uint32_t kRunSkipEntry = 2048u;
 constexpr std::uint32_t kRunReadOnly = 4096u;
 constexpr std::uint32_t kRunProtect = 8192u;
+constexpr std::uint32_t kRunProhibitExtract = 16384u;
 
 std::uint32_t runtime_flags_for(const PackRequest& request) {
     std::uint32_t flags = 0;
@@ -84,6 +85,7 @@ std::uint32_t runtime_flags_for(const PackRequest& request) {
     if (!request.execute_entry) flags |= kRunSkipEntry;
     if (request.read_only) flags |= kRunReadOnly;
     if (request.protect_modification) flags |= kRunProtect;
+    if (request.prohibit_extract) flags |= kRunProhibitExtract;
     return flags;
 }
 
@@ -2128,7 +2130,7 @@ bool extract_sfx_payload(const std::filesystem::path& self,
                 e = L"store SFX 运行选项无效"; return false;
             }
         }
-        if ((runtime_flags & kRunProtect) != 0) {
+        if ((runtime_flags & (kRunProtect | kRunProhibitExtract)) != 0) {
             e = L"该单文件已启用防修改，不能提取或修改";
             return false;
         }
@@ -2216,7 +2218,7 @@ bool extract_sfx_payload(const std::filesystem::path& self,
             }
         }
     }
-    if ((runtime_flags & kRunProtect) != 0) {
+    if ((runtime_flags & (kRunProtect | kRunProhibitExtract)) != 0) {
         e = L"该单文件已启用防修改，不能提取或修改";
         return false;
     }

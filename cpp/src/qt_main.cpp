@@ -668,6 +668,7 @@ int main(int argc, char **argv) {
         request.read_only = enabled(QStringLiteral("只读文件"));
         request.create_shortcut = enabled(QStringLiteral("创建快捷方式"));
         request.protect_modification = enabled(QStringLiteral("防修改"));
+        request.prohibit_extract = noExtract->isChecked();
         request.splash_path = splash->text().toStdWString();
         bool splashSecondsOk = false;
         request.splash_seconds = seconds->text().toInt(&splashSecondsOk);
