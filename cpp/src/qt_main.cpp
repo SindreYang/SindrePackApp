@@ -204,14 +204,49 @@ static void setShellRegistration(bool enabled) {
     registry.sync();
 }
 
+static int runCommandLinePack(const QStringList &arguments) {
+    if (arguments.size() < 5 || arguments.at(1) != QStringLiteral("--pack")) return 2;
+    PackRequest request;
+    request.source_dir = arguments.at(2).toStdWString();
+    auto entry = std::filesystem::path(arguments.at(3).toStdWString());
+    if (entry.is_absolute()) {
+        std::error_code relativeError;
+        entry = std::filesystem::relative(entry, request.source_dir, relativeError);
+        if (relativeError) entry = entry.filename();
+    }
+    request.entry_point = entry.lexically_normal();
+    request.output_exe = arguments.at(4).toStdWString();
+    request.compression = L"7z";
+    request.compression_level = L"标准压缩";
+    request.packer = L"不加壳";
+    for (int i = 5; i < arguments.size(); ++i) {
+        const auto option = arguments.at(i);
+        if (option == QStringLiteral("--store")) request.compression = L"store";
+        else if (option == QStringLiteral("--hidden")) request.hidden_run = true;
+        else if (option == QStringLiteral("--no-run")) request.execute_entry = false;
+        else if (option == QStringLiteral("--admin")) request.request_admin = true;
+        else if (option == QStringLiteral("--startup")) request.run_at_startup = true;
+        else if (option == QStringLiteral("--no-wait")) request.no_wait = true;
+        else if (option == QStringLiteral("--protect")) request.protect_modification = true;
+        else if (option == QStringLiteral("--password") && i + 1 < arguments.size()) request.archive_password = arguments.at(++i).toStdWString();
+    }
+    const auto backend = sindre::pack::make_backend(sindre::pack::BackendKind::Sfx);
+    std::wstring error;
+    if (!backend->validate(request, error)) return 3;
+    return backend->pack(request).ok ? 0 : 4;
+}
+
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setStyle(QStringLiteral("Fusion"));
     app.setApplicationName(QStringLiteral("Sindre PackApp"));
+    const auto commandLine = app.arguments();
+    if (commandLine.size() > 1 && commandLine.at(1) == QStringLiteral("--pack"))
+        return runCommandLinePack(commandLine);
     app.setStyleSheet(QStringLiteral(
         "QWidget { font-family: 'Microsoft YaHei'; font-size: 10pt; color: #17324d; }"
-        "QLabel, QCheckBox { background: transparent; }"
         "QMainWindow, QWidget { background: #f5f7fa; }"
+        "QLabel, QCheckBox { background-color: transparent; }"
         "QGroupBox { background: white; border: 1px solid #d9e2ec; border-radius: 12px; margin-top: 12px; padding: 18px 14px 14px; font-weight: 600; }"
         "QGroupBox::title { subcontrol-origin: margin; left: 14px; padding: 0 5px; color: #284b70; background: #f5f7fa; }"
         "QLineEdit, QComboBox { background: white; border: 1px solid #c8d5e3; border-radius: 8px; padding: 8px 10px; min-height: 20px; }"
