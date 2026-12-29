@@ -1,31 +1,21 @@
 # UI direction
 
-## Current baseline
+## Current implementation
 
-The production GUI is the native Win32 implementation under `cpp/`. It remains
-the supported build because it has the closest behavior to the reference tool
-and has no additional GUI runtime dependency.
+The production GUI is the Qt 5 Widgets implementation under `cpp/src/qt_main.cpp`.
+It is the only maintained desktop GUI target and uses the same `pack_core` service
+as the packaging backend.
 
 ## Recommended redesign
 
-For a visual refresh, use a small application style layer. The intended
-`SindreQtStyle` feeling is a visual language, not a required toolkit. Qt
-Widgets is one possible implementation for the existing form-heavy workflow,
-native file dialogs, menus, checkboxes, combo boxes, and progress controls. A
-custom `SindreStyle` layer
-can define the palette, spacing, typography, focus states, and button metrics
-without coupling the packaging core to the UI.
+The interface uses Qt layouts and a QSS style layer for the palette, spacing,
+typography, focus states, buttons, tabs, native file dialogs and progress controls.
 
 Keep the boundary explicit.
 
 ```text
-Sindre-style GUI -> application service -> pack_core
-Win32 GUI      -> application service -> pack_core
+Qt Widgets GUI -> application service -> pack_core
 ```
 
-Dear ImGui is also a reasonable option for an internal tooling panel or diagnostic
-window. It is less suitable as the primary editor because the product has many
-native form controls and requires a conventional desktop layout.
-
-The redesign should start after the current Win32 baseline is covered by the
-same packaging smoke tests. The packaging core should not depend on Qt or ImGui.
+The packaging core remains independent of Qt. Qt is used by the desktop front end
+for the form-heavy workflow and does not change the SFX format implementation.

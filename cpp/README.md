@@ -1,8 +1,7 @@
-# C++/MSVC fallback GUI
+# C++/Qt/MSVC GUI
 
-This directory contains the native Win32 implementation used when the Rust
-GUI is unavailable. The C++ backend now provides Store and 7z SFRP2
-self-extracting archives:
+This directory contains the maintained Qt Widgets GUI and the C++ packaging
+core. The backend provides Store and 7z SFRP2 self-extracting archives:
 
 - `pack_core` owns the backend contracts and the SFRP2 writer/loader.
 - Payloads are embedded as PE `RT_RCDATA` resources when possible; the loader
@@ -23,7 +22,6 @@ self-extracting archives:
 - External packers are not required for a clean build.
 - Enigma Virtual Box is intentionally outside the supported backend set.
 
-The Rust implementation remains in `crates/pack-core` and `crates/pack-gui`.
-The Rust contract crate is still interface-only and does not claim to write
-SFX files. The Qt prototype is unchanged.
+The GUI target is `sindre-pack-gui` and uses Qt 5 Widgets. The packaging core
+does not depend on GUI layout code.
 
