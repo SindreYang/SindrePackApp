@@ -29,6 +29,7 @@ constexpr std::uint32_t kVersion = 1;
 constexpr std::uint32_t kArchive7zVersion = 3;
 constexpr std::uint32_t kStoreRuntimeVersion = 2;
 constexpr std::uint32_t kArchive7zArchVersion = 4;
+constexpr std::uint32_t kArchive7zSplashVersion = 5;
 constexpr std::uint32_t kStoreArchVersion = 3;
 constexpr std::uint64_t kFooterSize = 40;
 constexpr std::uint32_t kMaxFiles = 1000000;
@@ -47,6 +48,8 @@ constexpr std::uint64_t kMaxResourceBytes = 512ull * 1024ull * 1024ull;
 struct FileItem { std::filesystem::path absolute; std::string relative; std::uint64_t size; };
 
 std::filesystem::path g_embedded_7z_runtime;
+std::filesystem::path g_sfx_stub_path;
+SplashCallback g_splash_callback = nullptr;
 
 // Runtime flags are shared by the portable store and 7-Zip payload formats.
 // Keep bit 0/1/2 stable because older generated files already use them.
@@ -555,6 +558,13 @@ bool validate_common(const PackRequest& r, std::wstring& e) {
     if (!r.icon_path.empty() &&
         (!std::filesystem::is_regular_file(r.icon_path, ec) || ec || reparse(r.icon_path))) {
         e = L"icon file does not exist or is a reparse point"; return false;
+    }
+    if (!r.splash_path.empty() &&
+        (!std::filesystem::is_regular_file(r.splash_path, ec) || ec || reparse(r.splash_path))) {
+        e = L"splash image does not exist or is a reparse point"; return false;
+    }
+    if (r.splash_seconds < 0 || r.splash_seconds > 600) {
+        e = L"splash display seconds must be between 0 and 600"; return false;
     }
     if (!r.product_version.empty()) {
         DWORD version_high = 0;
@@ -1357,12 +1367,14 @@ bool apply_requested_packer(const PackRequest& request, const std::filesystem::p
 PackResult pack_7z_sfx(const PackRequest& request) {
     std::wstring error;
     if (!validate_common(request, error)) return {false, std::move(error)};
-    const auto builder = self_path();
+    const auto builder = g_sfx_stub_path.empty() ? self_path() : g_sfx_stub_path;
     if (builder.empty()) return {false, L"cannot locate builder executable"};
     if (lower(builder.wstring()) == lower(request.output_exe.wstring()))
         return {false, L"output EXE cannot overwrite the running builder"};
     const bool has_arch_entries = !request.entry_point_x86.empty() && !request.entry_point_x64.empty();
-    const auto archive_version = has_arch_entries ? kArchive7zArchVersion : kArchive7zVersion;
+    const auto archive_version = request.splash_path.empty()
+        ? (has_arch_entries ? kArchive7zArchVersion : kArchive7zVersion)
+        : kArchive7zSplashVersion;
     const auto entry = to_utf8(request.entry_point.generic_wstring());
     const auto entry_x86 = to_utf8(request.entry_point_x86.generic_wstring());
     const auto entry_x64 = to_utf8(request.entry_point_x64.generic_wstring());
@@ -1404,6 +1416,16 @@ PackResult pack_7z_sfx(const PackRequest& request) {
     }
     const auto url = to_utf8(request.popup_url);
     const auto popup = to_utf8(request.popup_text);
+    std::string splash;
+    if (!request.splash_path.empty()) {
+        std::error_code splash_error;
+        const auto relative_splash = std::filesystem::relative(request.splash_path, request.source_dir, splash_error);
+        if (splash_error || relative_splash.empty() || relative_splash.native().rfind(L"..", 0) == 0) {
+            cleanup();
+            return {false, L"splash image must be inside the source directory"};
+        }
+        splash = to_utf8(relative_splash.generic_wstring());
+    }
     const std::uint32_t runtime_flags = runtime_flags_for(request);
     if (url.size() > kMaxBytes || popup.size() > kMaxBytes ||
         !write_part(out, static_cast<std::uint32_t>(url.size()), crc) ||
@@ -1411,6 +1433,10 @@ PackResult pack_7z_sfx(const PackRequest& request) {
         !write_part(out, static_cast<std::uint32_t>(popup.size()), crc) ||
         !write_part(out, popup.data(), popup.size(), crc) ||
         !write_part(out, runtime_flags, crc) ||
+        (archive_version >= kArchive7zSplashVersion &&
+         (!write_part(out, static_cast<std::uint32_t>(splash.size()), crc) ||
+          !write_part(out, splash.data(), splash.size(), crc) ||
+          !write_part(out, static_cast<std::uint32_t>(request.splash_seconds), crc))) ||
         !write_part(out, static_cast<std::uint32_t>(to_utf8(request.archive_password).size()), crc) ||
         !write_part(out, to_utf8(request.archive_password).data(), to_utf8(request.archive_password).size(), crc)) {
         cleanup(); return {false, L"cannot write 7-Zip SFX notification data"};
@@ -1464,7 +1490,7 @@ PackResult SfxBackend::pack(const PackRequest& r) const {
     if (compression == L"7z") return pack_7z_sfx(r);
     std::wstring e;
     if (!validate(r, e)) return {false, std::move(e)};
-    const auto builder = self_path();
+    const auto builder = g_sfx_stub_path.empty() ? self_path() : g_sfx_stub_path;
     if (builder.empty()) return {false, L"cannot locate builder executable"};
     if (lower(builder.wstring()) == lower(r.output_exe.wstring()))
         return {false, L"output EXE cannot overwrite the running builder"};
@@ -1652,7 +1678,7 @@ bool run_sfx_file(const std::filesystem::path& self, int& code, std::wstring& e)
         uint32_t version = 0, entry_size = 0, arg_count = 0;
         uint64_t archive_size = 0;
         if (!read_part(in, version, pos, end, crc) ||
-             (version != 1 && version != 2 && version != kArchive7zVersion && version != kArchive7zArchVersion) ||
+             (version != 1 && version != 2 && version != kArchive7zVersion && version != kArchive7zArchVersion && version != kArchive7zSplashVersion) ||
             !read_part(in, entry_size, pos, end, crc) ||
             !read_part(in, arg_count, pos, end, crc) ||
             !read_part(in, archive_size, pos, end, crc) ||
@@ -1694,6 +1720,8 @@ bool run_sfx_file(const std::filesystem::path& self, int& code, std::wstring& e)
         }
         std::wstring popup_url;
         std::wstring popup_text;
+        std::wstring splash_path;
+        std::uint32_t splash_seconds = 0;
         std::wstring archive_password;
         std::uint32_t runtime_flags = 0;
         if (version >= 2) {
@@ -1706,6 +1734,16 @@ bool run_sfx_file(const std::filesystem::path& self, int& code, std::wstring& e)
                 !read_part(in, runtime_flags, pos, end, crc) ||
                 !from_utf8(url8, popup_url) || !from_utf8(popup8, popup_text)) {
                 e = L"7-Zip SFX notification data is invalid"; return true;
+            }
+            if (version >= kArchive7zSplashVersion) {
+                uint32_t splash_size = 0;
+                std::string splash8;
+                if (!read_part(in, splash_size, pos, end, crc) || splash_size > kMaxBytes ||
+                    !read_string(in, splash8, splash_size, pos, end, crc) ||
+                    !read_part(in, splash_seconds, pos, end, crc) ||
+                    !from_utf8(splash8, splash_path) || !safe_relative(splash_path)) {
+                    e = L"7-Zip SFX splash data is invalid"; return true;
+                }
             }
         }
         if (version >= kArchive7zVersion) {
@@ -1757,6 +1795,8 @@ bool run_sfx_file(const std::filesystem::path& self, int& code, std::wstring& e)
             root = std::move(persistent_root);
             keep_root = true;
         }
+        if (!splash_path.empty() && g_splash_callback)
+            g_splash_callback(root / splash_path, static_cast<int>(splash_seconds));
         if (!popup_text.empty()) MessageBoxW(nullptr, popup_text.c_str(), L"单文件制作工具", MB_OK | MB_ICONINFORMATION);
         if (!popup_url.empty()) ShellExecuteW(nullptr, L"open", popup_url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         if (!set_release_attributes(root, (runtime_flags & kRunHideDirectory) != 0,
@@ -1985,6 +2025,14 @@ bool try_run_embedded_sfx(int& code, std::wstring& error) {
     return run_sfx_file(self, code, error);
 }
 
+void set_splash_callback(SplashCallback callback) noexcept {
+    g_splash_callback = callback;
+}
+
+void set_sfx_stub_path(const std::filesystem::path &path) {
+    g_sfx_stub_path = path;
+}
+
 bool extract_sfx_payload(const std::filesystem::path& self,
                          const std::filesystem::path& destination,
                          std::wstring& entry,
@@ -2115,7 +2163,7 @@ bool extract_sfx_payload(const std::filesystem::path& self,
     uint32_t version = 0, entry_size = 0, arg_count = 0;
     uint64_t archive_size = 0;
     if (!read_part(in, version, pos, end, crc) ||
-         (version != 1 && version != 2 && version != kArchive7zVersion && version != kArchive7zArchVersion) ||
+         (version != 1 && version != 2 && version != kArchive7zVersion && version != kArchive7zArchVersion && version != kArchive7zSplashVersion) ||
         !read_part(in, entry_size, pos, end, crc) ||
         !read_part(in, arg_count, pos, end, crc) ||
         !read_part(in, archive_size, pos, end, crc) ||
@@ -2158,6 +2206,14 @@ bool extract_sfx_payload(const std::filesystem::path& self,
             !read_string(in, unused, popup_size, pos, end, crc) ||
             !read_part(in, runtime_flags, pos, end, crc)) {
             e = L"7z SFX 通知配置无效"; return false;
+        }
+        if (version >= kArchive7zSplashVersion) {
+            uint32_t splash_size = 0, splash_seconds = 0;
+            if (!read_part(in, splash_size, pos, end, crc) || splash_size > kMaxBytes ||
+                !read_string(in, unused, splash_size, pos, end, crc) ||
+                !read_part(in, splash_seconds, pos, end, crc)) {
+                e = L"7z SFX 闪屏配置无效"; return false;
+            }
         }
     }
     if ((runtime_flags & kRunProtect) != 0) {

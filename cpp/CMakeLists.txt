@@ -27,6 +27,17 @@ set(SINDRE_PACK_RUNTIME_ARCH x64)
 set(SINDRE_PACK_RUNTIME_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/${SINDRE_PACK_RUNTIME_ARCH}")
 configure_file(resources/7z_runtime.rc.in "${CMAKE_CURRENT_BINARY_DIR}/7z_runtime.rc" @ONLY)
 
+add_executable(sindre-pack-sfx-runner WIN32
+    src/sfx_runner.cpp
+    "${CMAKE_CURRENT_BINARY_DIR}/7z_runtime.rc"
+)
+target_link_libraries(sindre-pack-sfx-runner PRIVATE pack_core user32 shell32 version ole32 advapi32)
+target_compile_definitions(sindre-pack-sfx-runner PRIVATE UNICODE _UNICODE NOMINMAX)
+if(MSVC)
+    target_compile_options(sindre-pack-sfx-runner PRIVATE $<$<CONFIG:Release>:/W4 /EHsc /utf-8 /GS->)
+    target_link_options(sindre-pack-sfx-runner PRIVATE $<$<CONFIG:Release>:/SUBSYSTEM:WINDOWS>)
+endif()
+
 # Qt Widgets front end. This is the maintained desktop UI target.
 find_package(Qt5 COMPONENTS Widgets Concurrent QUIET)
 if(Qt5Widgets_FOUND)

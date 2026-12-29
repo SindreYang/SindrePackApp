@@ -37,6 +37,7 @@ struct PackRequest {
     std::wstring splash_path;
     std::wstring popup_url;
     std::wstring popup_text;
+    int splash_seconds = 0;
     bool hidden_run = false;
     bool execute_entry = true;
     bool request_admin = false;
@@ -54,6 +55,8 @@ struct PackRequest {
     bool protect_modification = false;
     std::vector<std::wstring> forwarded_args;
 };
+
+using SplashCallback = void (*)(const std::filesystem::path &, int);
 
 struct PackResult {
     bool ok;
@@ -95,6 +98,8 @@ std::unique_ptr<PackBackend> make_backend(BackendKind kind);
 // returns true, the payload was detected and either launched successfully or
 // failed with a diagnostic in `error`.
 bool try_run_embedded_sfx(int& exit_code, std::wstring& error);
+void set_splash_callback(SplashCallback callback) noexcept;
+void set_sfx_stub_path(const std::filesystem::path &path);
 
 // Extracts a native SFRP2ZAR payload for the management window. The returned
 // entry path is relative to `destination` and can be passed back to PackRequest

@@ -23,12 +23,15 @@
 #include <QPlainTextEdit>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QSplashScreen>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QGridLayout>
 #include <QTemporaryDir>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <QElapsedTimer>
+#include <QThread>
 #include <QtConcurrent/QtConcurrentRun>
 
 using sindre::pack::PackRequest;
@@ -236,17 +239,49 @@ static int runCommandLinePack(const QStringList &arguments) {
     return backend->pack(request).ok ? 0 : 4;
 }
 
+static void showSplashCallback(const std::filesystem::path &path, int seconds) {
+    if (seconds <= 0) return;
+    QPixmap image(QString::fromStdWString(path.wstring()));
+    if (image.isNull()) return;
+    QSplashScreen splash(image);
+    splash.setWindowFlag(Qt::WindowStaysOnTopHint, true);
+    splash.show();
+    QCoreApplication::processEvents();
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < seconds * 1000) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 25);
+        QThread::msleep(15);
+    }
+    splash.close();
+}
+
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setStyle(QStringLiteral("Fusion"));
     app.setApplicationName(QStringLiteral("Sindre PackApp"));
+    const auto sfxStub = QCoreApplication::applicationDirPath() + QStringLiteral("/sindre-pack-sfx-runner.exe");
+    sindre::pack::set_sfx_stub_path(sfxStub.toStdWString());
+    sindre::pack::set_splash_callback(showSplashCallback);
     const auto commandLine = app.arguments();
     if (commandLine.size() > 1 && commandLine.at(1) == QStringLiteral("--pack"))
         return runCommandLinePack(commandLine);
+    int embeddedExitCode = 0;
+    std::wstring embeddedError;
+    if (sindre::pack::try_run_embedded_sfx(embeddedExitCode, embeddedError)) {
+        if (!embeddedError.empty()) {
+            QMessageBox::critical(nullptr, QStringLiteral("单文件运行失败"), QString::fromStdWString(embeddedError));
+            return 1;
+        }
+        return embeddedExitCode;
+    }
     app.setStyleSheet(QStringLiteral(
         "QWidget { font-family: 'Microsoft YaHei'; font-size: 10pt; color: #17324d; }"
         "QMainWindow, QWidget { background: #f5f7fa; }"
         "QLabel, QCheckBox { background-color: transparent; }"
+        "QCheckBox::indicator { width: 18px; height: 18px; border: 1px solid #91a0b1; border-radius: 4px; background: white; }"
+        "QCheckBox::indicator:hover { border-color: #2672ec; }"
+        "QCheckBox::indicator:checked { background: #2868e8; border-color: #2868e8; }"
         "QGroupBox { background: white; border: 1px solid #d9e2ec; border-radius: 12px; margin-top: 12px; padding: 18px 14px 14px; font-weight: 600; }"
         "QGroupBox::title { subcontrol-origin: margin; left: 14px; padding: 0 5px; color: #284b70; background: #f5f7fa; }"
         "QLineEdit, QComboBox { background: white; border: 1px solid #c8d5e3; border-radius: 8px; padding: 8px 10px; min-height: 20px; }"
@@ -372,7 +407,6 @@ int main(int argc, char **argv) {
     auto *seconds = textRow(splashForm, splashPage, QStringLiteral("显示秒数"), QStringLiteral("0"));
     auto *popupUrl = textRow(splashForm, splashPage, QStringLiteral("弹出网址"), QStringLiteral("可选网址"));
     auto *popupText = textRow(splashForm, splashPage, QStringLiteral("弹出文本"), QStringLiteral("可选文本"));
-    Q_UNUSED(seconds);
     tabs->addTab(splashPage, QStringLiteral("闪屏弹窗"));
     auto *iconPage = new QWidget(tabs);
     auto *iconForm = new QFormLayout(iconPage);
@@ -587,6 +621,9 @@ int main(int argc, char **argv) {
         request.create_shortcut = enabled(QStringLiteral("创建快捷方式"));
         request.protect_modification = enabled(QStringLiteral("防修改"));
         request.splash_path = splash->text().toStdWString();
+        bool splashSecondsOk = false;
+        request.splash_seconds = seconds->text().toInt(&splashSecondsOk);
+        if (!splashSecondsOk) request.splash_seconds = 0;
         request.popup_url = popupUrl->text().toStdWString();
         request.popup_text = popupText->text().toStdWString();
         if (passwordEnabled->isChecked()) request.archive_password = passwordEdit->text().toStdWString();
@@ -622,3 +659,5 @@ int main(int argc, char **argv) {
     window.show();
     return app.exec();
 }
+
+
