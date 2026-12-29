@@ -3,6 +3,8 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFile>
 #include <QFileDialog>
 #include <QFormLayout>
@@ -11,14 +13,17 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QHash>
+#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QPlainTextEdit>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QGridLayout>
+#include <QTemporaryDir>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -82,6 +87,101 @@ static QLineEdit *fileFeatureRow(QFormLayout *form, QWidget *parent, const QStri
     layout->addWidget(button);
     form->addRow(label, row);
     return edit;
+}
+
+static void showManageDialog(QWidget *owner) {
+    QDialog dialog(owner);
+    dialog.setWindowTitle(QStringLiteral("提取 / 修改 / 创建单文件"));
+    dialog.resize(700, 470);
+    auto *root = new QVBoxLayout(&dialog);
+    auto *form = new QFormLayout;
+    auto *packageEdit = new QLineEdit(&dialog);
+    auto *outputEdit = new QLineEdit(&dialog);
+    auto *passwordEdit = new QLineEdit(&dialog);
+    passwordEdit->setEchoMode(QLineEdit::Password);
+    auto *packageRow = new QWidget(&dialog);
+    auto *packageLayout = new QHBoxLayout(packageRow);
+    packageLayout->setContentsMargins(0, 0, 0, 0);
+    packageLayout->addWidget(packageEdit, 1);
+    auto *packageBrowse = new QPushButton(QStringLiteral("选择"), packageRow);
+    packageLayout->addWidget(packageBrowse);
+    auto *outputRow = new QWidget(&dialog);
+    auto *outputLayout = new QHBoxLayout(outputRow);
+    outputLayout->setContentsMargins(0, 0, 0, 0);
+    outputLayout->addWidget(outputEdit, 1);
+    auto *outputBrowse = new QPushButton(QStringLiteral("选择"), outputRow);
+    outputLayout->addWidget(outputBrowse);
+    form->addRow(QStringLiteral("单文件"), packageRow);
+    form->addRow(QStringLiteral("输出文件"), outputRow);
+    form->addRow(QStringLiteral("提取密码"), passwordEdit);
+    root->addLayout(form);
+    auto *log = new QPlainTextEdit(&dialog);
+    log->setReadOnly(true);
+    log->setPlaceholderText(QStringLiteral("操作结果会显示在这里"));
+    root->addWidget(log, 1);
+    auto *actions = new QHBoxLayout;
+    auto *extract = new QPushButton(QStringLiteral("提取"), &dialog);
+    auto *modify = new QPushButton(QStringLiteral("修改 / 创建"), &dialog);
+    auto *close = new QPushButton(QStringLiteral("关闭"), &dialog);
+    actions->addWidget(extract);
+    actions->addWidget(modify);
+    actions->addStretch();
+    actions->addWidget(close);
+    root->addLayout(actions);
+
+    QObject::connect(packageBrowse, &QPushButton::clicked, &dialog, [&] {
+        const auto value = QFileDialog::getOpenFileName(&dialog, QStringLiteral("选择单文件"), QString(), QStringLiteral("可执行文件 (*.exe)"));
+        if (!value.isEmpty()) packageEdit->setText(value);
+    });
+    QObject::connect(outputBrowse, &QPushButton::clicked, &dialog, [&] {
+        const auto value = QFileDialog::getSaveFileName(&dialog, QStringLiteral("选择输出文件"), QStringLiteral("modified.exe"), QStringLiteral("可执行文件 (*.exe)"));
+        if (!value.isEmpty()) outputEdit->setText(value);
+    });
+    QObject::connect(close, &QPushButton::clicked, &dialog, &QDialog::reject);
+
+    auto extractToTemp = [&](QTemporaryDir &temp, std::wstring &entry, std::wstring &archivePassword) {
+        if (packageEdit->text().isEmpty()) {
+            log->setPlainText(QStringLiteral("请先选择要处理的单文件。"));
+            return false;
+        }
+        std::wstring error;
+        if (!sindre::pack::extract_sfx_payload(packageEdit->text().toStdWString(), temp.path().toStdWString(), entry, archivePassword, error)) {
+            log->setPlainText(QString::fromStdWString(error));
+            return false;
+        }
+        return true;
+    };
+    QObject::connect(extract, &QPushButton::clicked, &dialog, [&] {
+        const auto destination = QFileDialog::getExistingDirectory(&dialog, QStringLiteral("选择提取目录"));
+        if (destination.isEmpty() || packageEdit->text().isEmpty()) return;
+        std::wstring entry;
+        std::wstring archivePassword;
+        std::wstring error;
+        if (!sindre::pack::extract_sfx_payload(packageEdit->text().toStdWString(), destination.toStdWString(), entry, archivePassword, error))
+            log->setPlainText(QString::fromStdWString(error));
+        else
+            log->setPlainText(QStringLiteral("提取完成\n入口文件：") + QString::fromStdWString(entry));
+    });
+    QObject::connect(modify, &QPushButton::clicked, &dialog, [&] {
+        QTemporaryDir temp;
+        std::wstring entry;
+        std::wstring archivePassword;
+        if (!extractToTemp(temp, entry, archivePassword)) return;
+        auto output = outputEdit->text();
+        if (output.isEmpty()) output = packageEdit->text() + QStringLiteral(".modified.exe");
+        PackRequest request;
+        request.source_dir = temp.path().toStdWString();
+        request.entry_point = entry;
+        request.output_exe = output.toStdWString();
+        request.compression = L"7z";
+        request.compression_level = L"标准压缩";
+        request.packer = L"不加壳";
+        request.archive_password = passwordEdit->text().isEmpty() ? archivePassword : passwordEdit->text().toStdWString();
+        const auto result = sindre::pack::make_backend(sindre::pack::BackendKind::Sfx)->pack(request);
+        if (!result.ok) log->setPlainText(QString::fromStdWString(result.error));
+        else log->setPlainText(QStringLiteral("单文件已创建：\n") + output);
+    });
+    dialog.exec();
 }
 
 int main(int argc, char **argv) {
@@ -198,9 +298,49 @@ int main(int argc, char **argv) {
     auto *iconPage = new QWidget(tabs);
     auto *iconForm = new QFormLayout(iconPage);
     iconForm->setContentsMargins(22, 20, 22, 20);
-    auto *icon = fileFeatureRow(iconForm, iconPage, QStringLiteral("图标文件"), QStringLiteral("选择图标文件"), QStringLiteral("文件导入"));
-    auto *version = fileFeatureRow(iconForm, iconPage, QStringLiteral("版本文件"), QStringLiteral("选择或编辑版本信息"), QStringLiteral("文件导入"));
-    Q_UNUSED(icon); Q_UNUSED(version);
+    auto *iconRow = new QWidget(iconPage);
+    auto *iconLayout = new QHBoxLayout(iconRow);
+    iconLayout->setContentsMargins(0, 0, 0, 0);
+    auto *useIcon = new QCheckBox(QStringLiteral("使用图标文件"), iconRow);
+    auto *icon = new QLineEdit(iconRow);
+    icon->setPlaceholderText(QStringLiteral("选择图标文件"));
+    auto *iconImport = new QPushButton(QStringLiteral("文件导入"), iconRow);
+    iconLayout->addWidget(useIcon);
+    iconLayout->addWidget(icon, 1);
+    iconLayout->addWidget(iconImport);
+    iconForm->addRow(QString(), iconRow);
+    auto *versionRow = new QWidget(iconPage);
+    auto *versionLayout = new QHBoxLayout(versionRow);
+    versionLayout->setContentsMargins(0, 0, 0, 0);
+    auto *useVersion = new QCheckBox(QStringLiteral("写入版本信息"), versionRow);
+    auto *version = new QLineEdit(versionRow);
+    version->setPlaceholderText(QStringLiteral("选择或编辑版本信息"));
+    auto *versionEdit = new QPushButton(QStringLiteral("编辑"), versionRow);
+    auto *versionImport = new QPushButton(QStringLiteral("文件导入"), versionRow);
+    versionLayout->addWidget(useVersion);
+    versionLayout->addWidget(version, 1);
+    versionLayout->addWidget(versionEdit);
+    versionLayout->addWidget(versionImport);
+    iconForm->addRow(QString(), versionRow);
+    QObject::connect(iconImport, &QPushButton::clicked, iconPage, [icon, iconPage] {
+        const auto value = QFileDialog::getOpenFileName(iconPage, QStringLiteral("选择图标文件"), QString(), QStringLiteral("图标文件 (*.ico);;所有文件 (*.*)"));
+        if (!value.isEmpty()) icon->setText(value);
+    });
+    QObject::connect(versionImport, &QPushButton::clicked, iconPage, [version, iconPage] {
+        const auto value = QFileDialog::getOpenFileName(iconPage, QStringLiteral("选择版本信息文件"), QString(), QStringLiteral("资源文件 (*.rc *.res);;所有文件 (*.*)"));
+        if (!value.isEmpty()) version->setText(value);
+    });
+    QObject::connect(versionEdit, &QPushButton::clicked, iconPage, [version, iconPage] {
+        bool accepted = false;
+        const auto value = QInputDialog::getText(iconPage, QStringLiteral("编辑版本信息"), QStringLiteral("产品版本"), QLineEdit::Normal, version->text(), &accepted);
+        if (accepted) version->setText(value);
+    });
+    QObject::connect(useIcon, &QCheckBox::toggled, icon, &QWidget::setEnabled);
+    QObject::connect(useVersion, &QCheckBox::toggled, version, &QWidget::setEnabled);
+    useIcon->setChecked(false);
+    useVersion->setChecked(false);
+    icon->setEnabled(false);
+    version->setEnabled(false);
     tabs->addTab(iconPage, QStringLiteral("图标版本"));
     addChecks(QStringLiteral("配置管理"), {QStringLiteral("工具开机运行"), QStringLiteral("保存数据"), QStringLiteral("右键关联时自动制作"), QStringLiteral("版本"), QStringLiteral("完成后退出"), QStringLiteral("完成后打开目录")});
     optionChecks.value(QStringLiteral("允许多开"))->setChecked(true);
@@ -252,6 +392,9 @@ int main(int argc, char **argv) {
         executeEntry->setChecked(object.value(QStringLiteral("executeEntry")).toBool(true));
         overwrite->setChecked(object.value(QStringLiteral("overwrite")).toBool(true));
     });
+    QObject::connect(extractButton, &QPushButton::clicked, &window, [&] {
+        showManageDialog(&window);
+    });
 
     QObject::connect(buildButton, &QPushButton::clicked, &window, [&] {
         if (source->text().isEmpty() || entry->text().isEmpty()) {
@@ -285,6 +428,8 @@ int main(int argc, char **argv) {
         request.splash_path = splash->text().toStdWString();
         request.popup_url = popupUrl->text().toStdWString();
         request.popup_text = popupText->text().toStdWString();
+        if (useIcon->isChecked()) request.icon_path = icon->text().toStdWString();
+        if (useVersion->isChecked()) request.product_version = version->text().toStdWString();
         progress->setValue(20);
         auto result = sindre::pack::make_backend(sindre::pack::BackendKind::Sfx)->pack(request);
         progress->setValue(result.ok ? 100 : 0);
