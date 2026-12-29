@@ -2,7 +2,7 @@
 
 Sindre Pack 是一个面向 Windows x64 的单文件制作工具。
 
-当前可用版本使用 C++、Win32 和 MSVC 构建。核心打包逻辑与界面分离，后续可以继续使用当前 Win32 界面，也可以换成 Qt、Dear ImGui 或其他实现，而不需要重写打包核心。
+当前可用版本使用 C++、Qt 5 Widgets 和 MSVC 构建。界面与打包核心分离，界面使用 Qt 布局和样式表实现。
 
 ## 当前功能
 
@@ -13,7 +13,7 @@ Sindre Pack 是一个面向 Windows x64 的单文件制作工具。
 - 图标和版本信息导入
 - 拖放选择源目录、入口文件和资源文件
 - 修改和重新封装已有单文件
-- 命令行打包和修改
+- Qt 图形界面中的提取、修改和重新封装
 
 Enigma Virtual Box 没有接入。当前版本统一使用自有的原生 SFX 运行时。
 
@@ -24,39 +24,16 @@ Enigma Virtual Box 没有接入。当前版本统一使用自有的原生 SFX �
 - Windows
 - CMake 3.24 或更高版本
 - Visual Studio/MSVC
+- Qt 5.15 Widgets，路径通过 `CMAKE_PREFIX_PATH` 指定
 
 构建 x64 Release 版本：
 
 ```powershell
-cmake -S cpp -B build-msvc -A x64
+cmake -S cpp -B build-msvc -A x64 -DCMAKE_PREFIX_PATH=C:/Qt/5.15.2/msvc2019_64
 cmake --build build-msvc --config Release
 ```
 
 生成文件位于 `build-msvc/Release/`。当前发布目标只有 x64。
-
-## 命令行
-
-```text
-sindre-pack-gui.exe --pack <源目录> <入口相对路径> <输出文件.exe> [选项]
-sindre-pack-gui.exe --modify <输入单文件.exe> <输出文件.exe> [选项]
-```
-
-常用选项包括：
-
-```text
---store             使用 Store 模式
---no-run            解压后不运行入口
---hidden            隐藏运行
---admin             请求管理员权限
---startup           开机运行
---keep-release      保留释放目录
---single-instance   限制单实例
---open-release      运行后打开释放目录
---hide-dir          隐藏释放目录
---hide-files        隐藏释放文件
---readonly          释放文件设置为只读
---password <文本>   设置密码
-```
 
 ## 目录结构
 
@@ -66,11 +43,9 @@ docs/      架构说明和界面设计方向
 runtime/   随仓库提供的 x64 7z 运行时
 ```
 
-## 界面方向
+## 界面
 
-当前 Win32 界面是可用基线。后续视觉重构采用 `SindreQtStyle` 作为风格概念，表示配色、间距、字体、控件状态和布局规则，不表示必须使用 Qt。
-
-具体实现可以选择 Qt Widgets、Dear ImGui 或继续使用 Win32。详细说明见 [`docs/UI_DIRECTION.md`](docs/UI_DIRECTION.md)。
+默认界面只显示快速制作区域。高级设置使用标签页组织制作参数、运行方式、释放策略、密码限制、闪屏弹窗、图标版本和配置管理。详细说明见 [`docs/UI_DIRECTION.md`](docs/UI_DIRECTION.md)。
 
 ## 许可证
 
