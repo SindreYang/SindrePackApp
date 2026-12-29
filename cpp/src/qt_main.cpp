@@ -188,6 +188,22 @@ static void showManageDialog(QWidget *owner) {
     dialog.exec();
 }
 
+static void setShellRegistration(bool enabled) {
+    QSettings registry(QStringLiteral("HKEY_CURRENT_USER\\Software\\Classes"), QSettings::NativeFormat);
+    const QString application = QCoreApplication::applicationFilePath().replace('/', '\\');
+    const QString command = QStringLiteral("\"") + application + QStringLiteral("\" \"%1\"");
+    const QStringList roots = {QStringLiteral("Directory/shell/SindrePackApp"), QStringLiteral("* /shell/SindrePackApp").replace(' ', QString())};
+    for (const auto &root : roots) {
+        if (!enabled) {
+            registry.remove(root);
+            continue;
+        }
+        registry.setValue(root + QStringLiteral("/."), QStringLiteral("使用 Sindre Pack 打包"));
+        registry.setValue(root + QStringLiteral("/command/."), command);
+    }
+    registry.sync();
+}
+
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setStyle(QStringLiteral("Fusion"));
@@ -383,6 +399,7 @@ int main(int argc, char **argv) {
     executeEntry->setChecked(uiSettings.value(QStringLiteral("executeEntry"), true).toBool());
     overwrite->setChecked(uiSettings.value(QStringLiteral("overwrite"), true).toBool());
     topCheck->setChecked(uiSettings.value(QStringLiteral("topMost"), false).toBool());
+    registerCheck->setChecked(uiSettings.value(QStringLiteral("registerShell"), false).toBool());
     const auto savedOptions = uiSettings.value(QStringLiteral("options")).toStringList();
     for (auto it = optionChecks.cbegin(); it != optionChecks.cend(); ++it)
         it.value()->setChecked(savedOptions.contains(it.key()));
@@ -399,6 +416,7 @@ int main(int argc, char **argv) {
         uiSettings.setValue(QStringLiteral("executeEntry"), executeEntry->isChecked());
         uiSettings.setValue(QStringLiteral("overwrite"), overwrite->isChecked());
         uiSettings.setValue(QStringLiteral("topMost"), topCheck->isChecked());
+        uiSettings.setValue(QStringLiteral("registerShell"), registerCheck->isChecked());
         QStringList enabledOptions;
         for (auto it = optionChecks.cbegin(); it != optionChecks.cend(); ++it)
             if (it.value()->isChecked()) enabledOptions.append(it.key());
@@ -410,6 +428,9 @@ int main(int argc, char **argv) {
         window.setWindowFlag(Qt::WindowStaysOnTopHint, enabled);
         window.show();
     });
+    QObject::connect(registerCheck, &QCheckBox::toggled, &window, [](bool enabled) {
+        setShellRegistration(enabled);
+    });
     QObject::connect(builderStartup, &QCheckBox::toggled, &window, [](bool enabled) {
         QSettings settings(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"), QSettings::NativeFormat);
         const auto key = QStringLiteral("SindrePackApp");
@@ -418,6 +439,13 @@ int main(int argc, char **argv) {
     });
     tipsCheck->setToolTip(QStringLiteral("显示控件的功能提示"));
     registerCheck->setToolTip(QStringLiteral("将 Sindre Pack 注册到资源管理器右键菜单"));
+    const auto startupArguments = QCoreApplication::arguments();
+    if (startupArguments.size() > 1) {
+        const auto selected = std::filesystem::path(startupArguments.at(1).toStdWString());
+        std::error_code selectedError;
+        if (std::filesystem::is_directory(selected, selectedError)) source->setText(QString::fromStdWString(selected.wstring()));
+        else if (std::filesystem::is_regular_file(selected, selectedError)) entry->setText(QString::fromStdWString(selected.wstring()));
+    }
     root->addWidget(tabs, 1);
 
     QObject::connect(advancedButton, &QPushButton::clicked, &window, [tabs, advancedButton] {
