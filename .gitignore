@@ -1,0 +1,15 @@
+/target/
+/build/
+/build-*/
+*.exe
+*.sfx
+*.dll
+*.7z
+*.tmp
+*.user
+*.user.*
+
+# Local source/runtime bundles are kept outside the public source history.
+/jexchan_source/
+/runtime/
+
