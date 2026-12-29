@@ -31,12 +31,14 @@ enum : int {
     IDC_VERSION_EDIT=4174, IDC_VERSION_IMPORT=4175, IDC_SAVE_DATA=4187, IDC_AUTO_MAKE=4188,
     IDC_VERSION_FLAG=4189, IDC_PROGRESS_BAR=4190, IDC_EXIT_AFTER=4191, IDC_OPEN_AFTER=4192,
     IDC_ABOUT=4193, IDC_BACKGROUND=4096, IDC_MANAGE=4099, IDC_BUILD=4098, IDC_EXIT=4097,
+    IDC_ADVANCED=4196, IDC_ADVANCED_PANEL=4197, IDC_ADVANCED_TITLE=4198,
 };
 
 namespace {
 HWND g_dlg = nullptr;
 HFONT g_font = nullptr;
 HWND g_manage = nullptr;
+bool g_advanced_open = false;
 
 enum : int {
     MID_SINGLE_PATH=5001, MID_SINGLE_PICK=5002, MID_ARCHIVE_PATH=5003, MID_ARCHIVE_PICK=5004,
@@ -176,9 +178,65 @@ void update_state() {
     SetWindowPos(g_dlg,checked(IDC_TOP)?HWND_TOPMOST:HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE);
 }
 
+void set_child_position(int id, int x, int y, int w, int h, bool visible) {
+    HWND control = GetDlgItem(g_dlg, id);
+    if (!control) return;
+    SetWindowPos(control, nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    ShowWindow(control, visible ? SW_SHOW : SW_HIDE);
+}
+
+void set_advanced_layout(bool open) {
+    g_advanced_open = open;
+    const int width = open ? 920 : 555;
+    const int height = open ? 650 : 603;
+    SetWindowPos(g_dlg, nullptr, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER);
+    ShowWindow(GetDlgItem(g_dlg, IDC_ADVANCED_PANEL), open ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(g_dlg, IDC_ADVANCED_TITLE), open ? SW_SHOW : SW_HIDE);
+    SetWindowTextW(GetDlgItem(g_dlg, IDC_ADVANCED), open ? L"收起设置" : L"高级设置");
+
+    const int hidden_left[] = {
+        IDC_X86, IDC_X86_FILE, IDC_HIDE_RUN, IDC_ADMIN, IDC_BOOT, IDC_DELETE_RELEASE,
+        IDC_SELF_DELETE, IDC_NOWAIT, IDC_MULTI, IDC_HIDE_DIR, IDC_HIDE_FILE, IDC_READONLY,
+        IDC_OVERWRITE, IDC_OPEN_DIR, IDC_SHORTCUT, IDC_PASSWORD, IDC_AUTO_PASSWORD,
+        IDC_ICON_FILE, IDC_ICON_COMBO, IDC_ICON_IMPORT, IDC_VERSION, IDC_VERSION_COMBO,
+        IDC_VERSION_EDIT, IDC_VERSION_IMPORT, IDC_SPLASH_EDIT, IDC_SPLASH_FILE,
+        IDC_URL_EDIT, IDC_TEXT_EDIT, 4128, 4161, 4165, 4167, 4194, 4195
+    };
+    for (const int id : hidden_left) ShowWindow(GetDlgItem(g_dlg, id), open ? SW_HIDE : SW_HIDE);
+    if (!open) return;
+
+    set_child_position(IDC_HIDE_RUN, 585, 66, 96, 24, true);
+    set_child_position(IDC_ADMIN, 700, 66, 110, 24, true);
+    set_child_position(IDC_BOOT, 585, 96, 96, 24, true);
+    set_child_position(IDC_DELETE_RELEASE, 700, 96, 110, 24, true);
+    set_child_position(IDC_SELF_DELETE, 585, 126, 96, 24, true);
+    set_child_position(IDC_NOWAIT, 700, 126, 96, 24, true);
+    set_child_position(IDC_MULTI, 585, 156, 96, 24, true);
+    set_child_position(IDC_HIDE_DIR, 700, 156, 110, 24, true);
+    set_child_position(IDC_HIDE_FILE, 585, 186, 110, 24, true);
+    set_child_position(IDC_READONLY, 700, 186, 96, 24, true);
+    set_child_position(IDC_OVERWRITE, 585, 216, 110, 24, true);
+    set_child_position(IDC_OPEN_DIR, 700, 216, 110, 24, true);
+    set_child_position(IDC_SHORTCUT, 585, 246, 96, 24, true);
+    set_child_position(IDC_PASSWORD, 700, 246, 96, 24, true);
+    set_child_position(IDC_AUTO_PASSWORD, 585, 276, 120, 24, true);
+    set_child_position(IDC_ICON_FILE, 585, 326, 110, 24, true);
+    set_child_position(IDC_ICON_COMBO, 585, 354, 210, 23, true);
+    set_child_position(IDC_ICON_IMPORT, 805, 354, 80, 23, true);
+    set_child_position(IDC_VERSION, 585, 390, 110, 24, true);
+    set_child_position(IDC_VERSION_COMBO, 585, 418, 210, 23, true);
+    set_child_position(IDC_VERSION_EDIT, 805, 418, 80, 23, true);
+    set_child_position(IDC_VERSION_IMPORT, 805, 448, 80, 23, true);
+    set_child_position(IDC_SPLASH_EDIT, 585, 484, 210, 23, true);
+    set_child_position(IDC_SPLASH_FILE, 805, 484, 80, 23, true);
+    set_child_position(IDC_URL_EDIT, 585, 520, 145, 23, true);
+    set_child_position(IDC_TEXT_EDIT, 740, 520, 145, 23, true);
+    update_state();
+}
+
 void create_controls(HWND h) {
     g_font=static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-    add_check(h,L"本窗口置顶",17,2,84,19,IDC_TOP); add_check(h,L"提示按钮显示作用",106,2,115,19,IDC_TIPS); add_check(h,L"注册右键",222,2,70,19,IDC_REGISTER); add_static(h,L"CHINAPYG-me",395,0,145,22,4103);
+    add_check(h,L"本窗口置顶",17,2,84,19,IDC_TOP); add_check(h,L"提示按钮显示作用",106,2,115,19,IDC_TIPS); add_check(h,L"注册右键",222,2,70,19,IDC_REGISTER); add_control(h,L"BUTTON",L"高级设置",BS_PUSHBUTTON,300,1,82,21,IDC_ADVANCED); add_static(h,L"Sindre Pack",395,0,145,22,4103);
     add_static(h,L"源文件夹：",38,42,66,25,4106); add_combo(h,96,38,376,200,IDC_SOURCE); add_control(h,L"BUTTON",L"目录",BS_PUSHBUTTON,477,38,40,21,IDC_SOURCE_DIR);
     add_static(h,L"保存位置：",38,78,66,25,4109); add_combo(h,96,74,308,200,IDC_SAVE); add_check(h,L"开机运行",410,69,66,30,IDC_STARTUP); add_control(h,L"BUTTON",L"保存文件",BS_PUSHBUTTON,477,74,40,21,IDC_SAVE_FILE);
     add_static(h,L"内核：",38,125,45,25,4113); add_combo(h,74,121,67,200,IDC_KERNEL,{L"PECMD",L"7zSFX"}); add_static(h,L"参数：",165,125,45,25,4115); add_edit(h,202,120,188,23,IDC_PARAMS);
@@ -193,8 +251,10 @@ void create_controls(HWND h) {
     add_static(h,L"闪屏图片:",38,365,77,25,4161); add_edit(h,117,368,355,22,IDC_SPLASH_EDIT); add_control(h,L"BUTTON",L"选图片",BS_PUSHBUTTON,477,368,40,20,IDC_SPLASH_FILE); add_static(h,L"显示",462,396,27,15,4195); add_static(h,L"秒",510,396,18,18,4194); add_edit(h,490,392,20,22,IDC_SPLASH); add_static(h,L"弹网址:",38,401,54,20,4165); add_edit(h,93,399,154,22,IDC_URL_EDIT); add_static(h,L"弹文本:",252,401,52,20,4167); add_edit(h,304,399,156,22,IDC_TEXT_EDIT);
     add_check(h,L"图标文件：",38,424,77,25,IDC_ICON_FILE,true); add_combo(h,117,427,355,200,IDC_ICON_COMBO); add_control(h,L"BUTTON",L"文件导入",BS_PUSHBUTTON,477,427,60,21,IDC_ICON_IMPORT); add_check(h,L"版本信息：",38,460,77,25,IDC_VERSION,true); add_combo(h,117,463,310,200,IDC_VERSION_COMBO); add_control(h,L"BUTTON",L"编辑",BS_PUSHBUTTON,429,463,47,21,IDC_VERSION_EDIT); add_control(h,L"BUTTON",L"文件导入",BS_PUSHBUTTON,477,463,60,21,IDC_VERSION_IMPORT);
     add_check(h,L"保存数据",22,508,70,21,IDC_SAVE_DATA); add_check(h,L"右键关联时自动制作",104,508,130,21,IDC_AUTO_MAKE); add_check(h,L"版本",246,508,40,21,IDC_VERSION_FLAG); add_control(h,L"BUTTON",L"提取/修改/创建",BS_PUSHBUTTON,265,508,100,28,IDC_MANAGE); add_control(h,L"BUTTON",L"制作",BS_PUSHBUTTON,373,508,55,28,IDC_BUILD); add_control(h,L"BUTTON",L"退出",BS_PUSHBUTTON,436,508,55,28,IDC_EXIT);
-    HWND progress=add_control(h,PROGRESS_CLASSW,L"",WS_BORDER,21,530,314,20,IDC_PROGRESS_BAR); SendMessageW(progress,PBM_SETRANGE,0,MAKELPARAM(0,100)); add_check(h,L"完成后退出",342,530,78,21,IDC_EXIT_AFTER); add_check(h,L"完成后打开目录",427,530,101,21,IDC_OPEN_AFTER); add_static(h,L"关于JexChan",490,516,52,20,IDC_ABOUT);
-    add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,23,518,2,4180); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,108,518,2,4181); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,227,518,2,4182); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,365,518,2,4183); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,497,518,2,4184); add_control(h,L"STATIC",L"",SS_ETCHEDVERT,17,23,2,476,4185); add_control(h,L"STATIC",L"",SS_ETCHEDVERT,534,23,2,476,4186); set_text(IDC_PACKER,L"不加壳"); set_text(IDC_BITS,L"64位"); set_text(IDC_LEVEL,L"极限压缩"); update_state();
+    HWND progress=add_control(h,PROGRESS_CLASSW,L"",WS_BORDER,21,530,314,20,IDC_PROGRESS_BAR); SendMessageW(progress,PBM_SETRANGE,0,MAKELPARAM(0,100)); add_check(h,L"完成后退出",342,530,78,21,IDC_EXIT_AFTER); add_check(h,L"完成后打开目录",427,530,101,21,IDC_OPEN_AFTER); add_static(h,L"关于 Sindre Pack",490,516,90,20,IDC_ABOUT);
+    add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,23,518,2,4180); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,108,518,2,4181); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,227,518,2,4182); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,365,518,2,4183); add_control(h,L"STATIC",L"",SS_ETCHEDHORZ,17,497,518,2,4184); add_control(h,L"STATIC",L"",SS_ETCHEDVERT,17,23,2,476,4185); add_control(h,L"STATIC",L"",SS_ETCHEDVERT,534,23,2,476,4186);
+    add_control(h,L"STATIC",L"",SS_ETCHEDFRAME,560,24,330,590,IDC_ADVANCED_PANEL); add_static(h,L"高级设置",580,38,220,24,IDC_ADVANCED_TITLE);
+    set_text(IDC_PACKER,L"不加壳"); set_text(IDC_BITS,L"64位"); set_text(IDC_LEVEL,L"极限压缩"); set_advanced_layout(false); update_state();
 }
 
 std::wstring file_version_string(const std::filesystem::path& path) {
@@ -473,7 +533,7 @@ LRESULT CALLBACK window_proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
         }
         DragFinish(drop); return 0;
     }
-    if(msg==WM_COMMAND){const int id=LOWORD(w);const int code=HIWORD(w); if(id==IDC_EXIT||id==IDCANCEL){DestroyWindow(h);return 0;} if(id==IDC_STARTUP&&code==BN_CLICKED){std::wstring startup_error;if(!set_builder_startup(checked(IDC_STARTUP),startup_error)){SendDlgItemMessageW(h,IDC_STARTUP,BM_SETCHECK,checked(IDC_STARTUP)?BST_UNCHECKED:BST_CHECKED,0);MessageBoxW(h,startup_error.c_str(),L"开机运行",MB_ICONERROR);}return 0;} if((id==IDC_TOP||id==IDC_RUN||id==IDC_PASSWORD||id==IDC_ICON_FILE||id==IDC_VERSION)&&code==BN_CLICKED){update_state();return 0;} if(id==IDC_SOURCE_DIR&&code==BN_CLICKED){auto p=pick_folder(h);if(!p.empty()){set_text(IDC_SOURCE,p);populate_entry_combos(p);}return 0;} if(id==IDC_SAVE_FILE&&code==BN_CLICKED){auto p=pick_file(h,L"可执行文件 (*.exe)\0*.exe\0所有文件 (*.*)\0*.*\0",true);if(!p.empty())set_text(IDC_SAVE,p);return 0;} if((id==IDC_X86_FILE||id==IDC_X64_FILE||id==IDC_ICON_IMPORT||id==IDC_VERSION_IMPORT||id==IDC_VERSION_EDIT||id==IDC_SPLASH_FILE)&&code==BN_CLICKED){auto p=pick_file(h,L"rc、res、exe、dll、cpl\0*.rc;*.res;*.exe;*.dll;*.cpl\0所有文件 (*.*)\0*.*\0",false,(id==IDC_VERSION_EDIT||id==IDC_VERSION_IMPORT)?L"版本信息":nullptr);if(!p.empty()){const int target=id==IDC_X86_FILE?IDC_X86:id==IDC_X64_FILE?IDC_X64:id==IDC_ICON_IMPORT?IDC_ICON_COMBO:id==IDC_SPLASH_FILE?IDC_SPLASH_EDIT:IDC_VERSION_COMBO;set_text(target,p);}return 0;} if(id==IDC_BUILD&&code==BN_CLICKED){build_output(h);return 0;} if(id==IDC_MANAGE&&code==BN_CLICKED){open_manage(h);return 0;} if(id==IDC_ABOUT&&code==BN_CLICKED){MessageBoxW(h,L"单文件制作工具复刻版",L"关于JexChan",MB_ICONINFORMATION);return 0;}}
+    if(msg==WM_COMMAND){const int id=LOWORD(w);const int code=HIWORD(w); if(id==IDC_EXIT||id==IDCANCEL){DestroyWindow(h);return 0;} if(id==IDC_ADVANCED&&code==BN_CLICKED){set_advanced_layout(!g_advanced_open);return 0;} if(id==IDC_STARTUP&&code==BN_CLICKED){std::wstring startup_error;if(!set_builder_startup(checked(IDC_STARTUP),startup_error)){SendDlgItemMessageW(h,IDC_STARTUP,BM_SETCHECK,checked(IDC_STARTUP)?BST_UNCHECKED:BST_CHECKED,0);MessageBoxW(h,startup_error.c_str(),L"开机运行",MB_ICONERROR);}return 0;} if((id==IDC_TOP||id==IDC_RUN||id==IDC_PASSWORD||id==IDC_ICON_FILE||id==IDC_VERSION)&&code==BN_CLICKED){update_state();return 0;} if(id==IDC_SOURCE_DIR&&code==BN_CLICKED){auto p=pick_folder(h);if(!p.empty()){set_text(IDC_SOURCE,p);populate_entry_combos(p);}return 0;} if(id==IDC_SAVE_FILE&&code==BN_CLICKED){auto p=pick_file(h,L"可执行文件 (*.exe)\0*.exe\0所有文件 (*.*)\0*.*\0",true);if(!p.empty())set_text(IDC_SAVE,p);return 0;} if((id==IDC_X86_FILE||id==IDC_X64_FILE||id==IDC_ICON_IMPORT||id==IDC_VERSION_IMPORT||id==IDC_VERSION_EDIT||id==IDC_SPLASH_FILE)&&code==BN_CLICKED){auto p=pick_file(h,L"rc、res、exe、dll、cpl\0*.rc;*.res;*.exe;*.dll;*.cpl\0所有文件 (*.*)\0*.*\0",false,(id==IDC_VERSION_EDIT||id==IDC_VERSION_IMPORT)?L"版本信息":nullptr);if(!p.empty()){const int target=id==IDC_X86_FILE?IDC_X86:id==IDC_X64_FILE?IDC_X64:id==IDC_ICON_IMPORT?IDC_ICON_COMBO:id==IDC_SPLASH_FILE?IDC_SPLASH_EDIT:IDC_VERSION_COMBO;set_text(target,p);}return 0;} if(id==IDC_BUILD&&code==BN_CLICKED){build_output(h);return 0;} if(id==IDC_MANAGE&&code==BN_CLICKED){open_manage(h);return 0;} if(id==IDC_ABOUT&&code==BN_CLICKED){MessageBoxW(h,L"Sindre Pack",L"关于",MB_ICONINFORMATION);return 0;}}
     if(msg==WM_CLOSE){DestroyWindow(h);return 0;}
     if(msg==WM_DESTROY){PostQuitMessage(0);return 0;}
     return DefWindowProcW(h,msg,w,l);
@@ -579,6 +639,7 @@ int APIENTRY wWinMain(HINSTANCE instance,HINSTANCE, PWSTR,int) {
     g_dlg=window; SetWindowPos(window,nullptr,0,0,555,603,SWP_NOMOVE|SWP_NOZORDER); create_controls(window); DragAcceptFiles(window,TRUE); ShowWindow(window,SW_SHOW);
     MSG message{}; while(GetMessageW(&message,nullptr,0,0)>0){TranslateMessage(&message);DispatchMessageW(&message);} return static_cast<int>(message.wParam);
 }
+
 
 
 
