@@ -55,8 +55,6 @@ redistribution terms are confirmed. Source discovery is isolated in
 ```text
 cpp/                 C++ application and packaging core
 docs/                Architecture and UI direction
-crates/              Earlier Rust contract scaffolding
-gui/                 Earlier Qt prototype
 jexchan_source/      Local-only source assets, ignored by Git
 runtime/             Local-only x64 runtime assets, ignored by Git
 ```
