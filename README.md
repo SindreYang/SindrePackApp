@@ -47,6 +47,16 @@ runtime/   随仓库提供的 x64 7z 运行时
 
 默认界面只显示快速制作区域。高级设置使用标签页组织制作参数、运行方式、释放策略、密码限制、闪屏弹窗、图标版本和配置管理。详细说明见 [`docs/UI_DIRECTION.md`](docs/UI_DIRECTION.md)。
 
+### 快速制作
+
+![Sindre Pack 快速制作界面](docs/images/main-ui.png)
+
+### 高级设置
+
+高级设置按功能分为多个标签页，制作参数、运行方式、释放策略、密码限制、闪屏弹窗、图标版本和配置管理分别独立组织。
+
+![Sindre Pack 图标和版本设置](docs/images/advanced-icon-version.png)
+
 ## 许可证
 
 项目代码使用 MIT License。`runtime/` 中的 7z 组件保留其随附授权和 NOTICE 文件。
