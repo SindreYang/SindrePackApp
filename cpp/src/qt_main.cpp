@@ -6,6 +6,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDesktopServices>
 #include <QFile>
 #include <QFileDialog>
 #include <QFutureWatcher>
@@ -27,6 +28,8 @@
 #include <QSplashScreen>
 #include <QSpinBox>
 #include <QTabWidget>
+#include <QTimer>
+#include <QUrl>
 #include <QGridLayout>
 #include <QTemporaryDir>
 #include <QVBoxLayout>
@@ -685,15 +688,26 @@ int main(int argc, char **argv) {
             QMessageBox::critical(&window, QStringLiteral("制作失败"), QString::fromStdWString(validationError));
             return;
         }
+        const bool openAfterBuild = enabled(QStringLiteral("完成后打开目录"));
+        const bool exitAfterBuild = enabled(QStringLiteral("完成后退出"));
+        const auto outputDirectory = outputPath.parent_path();
         progress->setValue(20);
         buildButton->setEnabled(false);
         auto *watcher = new QFutureWatcher<sindre::pack::PackResult>(&window);
-        QObject::connect(watcher, &QFutureWatcher<sindre::pack::PackResult>::finished, &window, [&, watcher] {
+        QObject::connect(watcher, &QFutureWatcher<sindre::pack::PackResult>::finished, &window,
+                         [&, watcher, openAfterBuild, exitAfterBuild, outputDirectory] {
             const auto result = watcher->result();
             progress->setValue(result.ok ? 100 : 0);
             buildButton->setEnabled(true);
-            if (!result.ok) QMessageBox::critical(&window, QStringLiteral("制作失败"), QString::fromStdWString(result.error));
-            else QMessageBox::information(&window, QStringLiteral("制作完成"), QStringLiteral("单文件已生成。"));
+            if (!result.ok) {
+                QMessageBox::critical(&window, QStringLiteral("制作失败"), QString::fromStdWString(result.error));
+            } else {
+                QMessageBox::information(&window, QStringLiteral("制作完成"), QStringLiteral("单文件已生成。"));
+                if (openAfterBuild)
+                    QDesktopServices::openUrl(QUrl::fromLocalFile(QString::fromStdWString(outputDirectory.wstring())));
+                if (exitAfterBuild)
+                    QTimer::singleShot(0, &app, &QApplication::quit);
+            }
             watcher->deleteLater();
         });
         watcher->setFuture(QtConcurrent::run([request] {
