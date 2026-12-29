@@ -28,13 +28,13 @@ set(SINDRE_PACK_RUNTIME_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/${SINDRE_
 configure_file(resources/7z_runtime.rc.in "${CMAKE_CURRENT_BINARY_DIR}/7z_runtime.rc" @ONLY)
 
 # Qt Widgets front end. This is the maintained desktop UI target.
-find_package(Qt5 COMPONENTS Widgets QUIET)
+find_package(Qt5 COMPONENTS Widgets Concurrent QUIET)
 if(Qt5Widgets_FOUND)
     add_executable(sindre-pack-gui WIN32
         src/qt_main.cpp
         resources/main.rc
     )
-    target_link_libraries(sindre-pack-gui PRIVATE pack_core Qt5::Widgets)
+    target_link_libraries(sindre-pack-gui PRIVATE pack_core Qt5::Widgets Qt5::Concurrent)
     target_sources(sindre-pack-gui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/7z_runtime.rc")
     target_compile_definitions(sindre-pack-gui PRIVATE UNICODE _UNICODE NOMINMAX)
     if(MSVC)

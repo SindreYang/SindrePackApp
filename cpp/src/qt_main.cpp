@@ -7,6 +7,7 @@
 #include <QDialogButtonBox>
 #include <QFile>
 #include <QFileDialog>
+#include <QFutureWatcher>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -27,6 +28,7 @@
 #include <QTemporaryDir>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <QtConcurrent/QtConcurrentRun>
 
 using sindre::pack::PackRequest;
 
@@ -368,6 +370,32 @@ int main(int argc, char **argv) {
     optionChecks.value(QStringLiteral("允许多开"))->setChecked(true);
     optionChecks.value(QStringLiteral("删除释放文件"))->setChecked(true);
     auto *builderStartup = optionChecks.value(QStringLiteral("工具开机运行"));
+    QSettings uiSettings(QStringLiteral("SindreYang"), QStringLiteral("SindrePackApp"));
+    source->setText(uiSettings.value(QStringLiteral("source")).toString());
+    output->setText(uiSettings.value(QStringLiteral("output")).toString());
+    entry->setText(uiSettings.value(QStringLiteral("entry")).toString());
+    executeEntry->setChecked(uiSettings.value(QStringLiteral("executeEntry"), true).toBool());
+    overwrite->setChecked(uiSettings.value(QStringLiteral("overwrite"), true).toBool());
+    topCheck->setChecked(uiSettings.value(QStringLiteral("topMost"), false).toBool());
+    const auto savedOptions = uiSettings.value(QStringLiteral("options")).toStringList();
+    for (auto it = optionChecks.cbegin(); it != optionChecks.cend(); ++it)
+        it.value()->setChecked(savedOptions.contains(it.key()));
+    optionChecks.value(QStringLiteral("允许多开"))->setChecked(uiSettings.value(QStringLiteral("allowMultiple"), true).toBool());
+    optionChecks.value(QStringLiteral("删除释放文件"))->setChecked(uiSettings.value(QStringLiteral("deleteRelease"), true).toBool());
+    QObject::connect(&app, &QApplication::aboutToQuit, &window, [&] {
+        uiSettings.setValue(QStringLiteral("source"), source->text());
+        uiSettings.setValue(QStringLiteral("output"), output->text());
+        uiSettings.setValue(QStringLiteral("entry"), entry->text());
+        uiSettings.setValue(QStringLiteral("executeEntry"), executeEntry->isChecked());
+        uiSettings.setValue(QStringLiteral("overwrite"), overwrite->isChecked());
+        uiSettings.setValue(QStringLiteral("topMost"), topCheck->isChecked());
+        QStringList enabledOptions;
+        for (auto it = optionChecks.cbegin(); it != optionChecks.cend(); ++it)
+            if (it.value()->isChecked()) enabledOptions.append(it.key());
+        uiSettings.setValue(QStringLiteral("options"), enabledOptions);
+        uiSettings.setValue(QStringLiteral("allowMultiple"), optionChecks.value(QStringLiteral("允许多开"))->isChecked());
+        uiSettings.setValue(QStringLiteral("deleteRelease"), optionChecks.value(QStringLiteral("删除释放文件"))->isChecked());
+    });
     QObject::connect(topCheck, &QCheckBox::toggled, &window, [&window](bool enabled) {
         window.setWindowFlag(Qt::WindowStaysOnTopHint, enabled);
         window.show();
@@ -466,11 +494,27 @@ int main(int argc, char **argv) {
         if (passwordEnabled->isChecked()) request.archive_password = passwordEdit->text().toStdWString();
         if (useIcon->isChecked()) request.icon_path = icon->text().toStdWString();
         if (useVersion->isChecked()) request.product_version = version->text().toStdWString();
+        auto backend = sindre::pack::make_backend(sindre::pack::BackendKind::Sfx);
+        std::wstring validationError;
+        if (!backend->validate(request, validationError)) {
+            progress->setValue(0);
+            QMessageBox::critical(&window, QStringLiteral("制作失败"), QString::fromStdWString(validationError));
+            return;
+        }
         progress->setValue(20);
-        auto result = sindre::pack::make_backend(sindre::pack::BackendKind::Sfx)->pack(request);
-        progress->setValue(result.ok ? 100 : 0);
-        if (!result.ok) QMessageBox::critical(&window, QStringLiteral("制作失败"), QString::fromStdWString(result.error));
-        else QMessageBox::information(&window, QStringLiteral("制作完成"), QStringLiteral("单文件已生成。"));
+        buildButton->setEnabled(false);
+        auto *watcher = new QFutureWatcher<sindre::pack::PackResult>(&window);
+        QObject::connect(watcher, &QFutureWatcher<sindre::pack::PackResult>::finished, &window, [&, watcher] {
+            const auto result = watcher->result();
+            progress->setValue(result.ok ? 100 : 0);
+            buildButton->setEnabled(true);
+            if (!result.ok) QMessageBox::critical(&window, QStringLiteral("制作失败"), QString::fromStdWString(result.error));
+            else QMessageBox::information(&window, QStringLiteral("制作完成"), QStringLiteral("单文件已生成。"));
+            watcher->deleteLater();
+        });
+        watcher->setFuture(QtConcurrent::run([request] {
+            return sindre::pack::make_backend(sindre::pack::BackendKind::Sfx)->pack(request);
+        }));
     });
 
     window.show();
