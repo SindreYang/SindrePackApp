@@ -391,23 +391,29 @@ int main(int argc, char **argv) {
     optionChecks.value(QStringLiteral("删除释放文件"))->setChecked(true);
     auto *builderStartup = optionChecks.value(QStringLiteral("工具开机运行"));
     QSettings uiSettings(QStringLiteral("SindreYang"), QStringLiteral("SindrePackApp"));
-    source->setText(uiSettings.value(QStringLiteral("source")).toString());
-    output->setText(uiSettings.value(QStringLiteral("output")).toString());
-    entry->setText(uiSettings.value(QStringLiteral("entry")).toString());
-    kernel->setCurrentText(uiSettings.value(QStringLiteral("kernel"), QStringLiteral("PECMD")).toString());
-    method->setCurrentText(uiSettings.value(QStringLiteral("method"), QStringLiteral("7z")).toString());
-    level->setCurrentText(uiSettings.value(QStringLiteral("level"), QStringLiteral("极限压缩")).toString());
-    kernelArgs->setText(uiSettings.value(QStringLiteral("kernelArgs")).toString());
-    executeEntry->setChecked(uiSettings.value(QStringLiteral("executeEntry"), true).toBool());
-    overwrite->setChecked(uiSettings.value(QStringLiteral("overwrite"), true).toBool());
-    topCheck->setChecked(uiSettings.value(QStringLiteral("topMost"), false).toBool());
-    registerCheck->setChecked(uiSettings.value(QStringLiteral("registerShell"), false).toBool());
+    const bool restoreData = uiSettings.value(QStringLiteral("saveData"), false).toBool();
+    if (restoreData) {
+        source->setText(uiSettings.value(QStringLiteral("source")).toString());
+        output->setText(uiSettings.value(QStringLiteral("output")).toString());
+        entry->setText(uiSettings.value(QStringLiteral("entry")).toString());
+        kernel->setCurrentText(uiSettings.value(QStringLiteral("kernel"), QStringLiteral("PECMD")).toString());
+        method->setCurrentText(uiSettings.value(QStringLiteral("method"), QStringLiteral("7z")).toString());
+        level->setCurrentText(uiSettings.value(QStringLiteral("level"), QStringLiteral("极限压缩")).toString());
+        kernelArgs->setText(uiSettings.value(QStringLiteral("kernelArgs")).toString());
+        executeEntry->setChecked(uiSettings.value(QStringLiteral("executeEntry"), true).toBool());
+        overwrite->setChecked(uiSettings.value(QStringLiteral("overwrite"), true).toBool());
+        topCheck->setChecked(uiSettings.value(QStringLiteral("topMost"), false).toBool());
+        registerCheck->setChecked(uiSettings.value(QStringLiteral("registerShell"), false).toBool());
+    }
     const auto savedOptions = uiSettings.value(QStringLiteral("options")).toStringList();
     for (auto it = optionChecks.cbegin(); it != optionChecks.cend(); ++it)
         it.value()->setChecked(savedOptions.contains(it.key()));
     optionChecks.value(QStringLiteral("允许多开"))->setChecked(uiSettings.value(QStringLiteral("allowMultiple"), true).toBool());
     optionChecks.value(QStringLiteral("删除释放文件"))->setChecked(uiSettings.value(QStringLiteral("deleteRelease"), true).toBool());
     QObject::connect(&app, &QApplication::aboutToQuit, &window, [&] {
+        const bool saveData = optionChecks.value(QStringLiteral("保存数据"))->isChecked();
+        uiSettings.setValue(QStringLiteral("saveData"), saveData);
+        if (!saveData) return;
         uiSettings.setValue(QStringLiteral("source"), source->text());
         uiSettings.setValue(QStringLiteral("output"), output->text());
         uiSettings.setValue(QStringLiteral("entry"), entry->text());
