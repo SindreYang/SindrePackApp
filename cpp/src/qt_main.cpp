@@ -20,6 +20,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QPlainTextEdit>
+#include <QSettings>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QGridLayout>
@@ -218,9 +219,12 @@ int main(int argc, char **argv) {
     title->setStyleSheet(QStringLiteral("font-size: 17pt; font-weight: 700; color: #2463d4;"));
     header->addWidget(title);
     header->addStretch();
-    header->addWidget(new QCheckBox(QStringLiteral("窗口置顶"), &window));
-    header->addWidget(new QCheckBox(QStringLiteral("提示按钮显示作用"), &window));
-    header->addWidget(new QCheckBox(QStringLiteral("注册右键"), &window));
+    auto *topCheck = new QCheckBox(QStringLiteral("窗口置顶"), &window);
+    auto *tipsCheck = new QCheckBox(QStringLiteral("提示按钮显示作用"), &window);
+    auto *registerCheck = new QCheckBox(QStringLiteral("注册右键"), &window);
+    header->addWidget(topCheck);
+    header->addWidget(tipsCheck);
+    header->addWidget(registerCheck);
     auto *advancedButton = new QPushButton(QStringLiteral("高级设置"), &window);
     root->addLayout(header);
     header->addWidget(advancedButton);
@@ -285,7 +289,25 @@ int main(int argc, char **argv) {
     tabs->addTab(productionPage, QStringLiteral("制作参数"));
     addChecks(QStringLiteral("运行方式"), {QStringLiteral("开机运行"), QStringLiteral("隐藏运行"), QStringLiteral("请求管理员"), QStringLiteral("允许多开"), QStringLiteral("不等待"), QStringLiteral("兼容算法"), QStringLiteral("等待所有子进程"), QStringLiteral("运行后打开目录")});
     addChecks(QStringLiteral("释放策略"), {QStringLiteral("删除释放文件"), QStringLiteral("自我删除"), QStringLiteral("隐藏释放目录"), QStringLiteral("隐藏释放文件"), QStringLiteral("覆盖现有文件"), QStringLiteral("只读文件"), QStringLiteral("解压前删除目标文件夹"), QStringLiteral("创建快捷方式"), QStringLiteral("排除不需要打包的文件")});
-    addChecks(QStringLiteral("密码限制"), {QStringLiteral("解压密码"), QStringLiteral("自动输入密码"), QStringLiteral("提取压缩包需要密码"), QStringLiteral("禁止提取文件"), QStringLiteral("使用变量")});
+    auto *passwordPage = new QWidget(tabs);
+    auto *passwordForm = new QFormLayout(passwordPage);
+    passwordForm->setContentsMargins(22, 20, 22, 20);
+    auto *passwordEnabled = new QCheckBox(QStringLiteral("解压密码"), passwordPage);
+    auto *passwordEdit = new QLineEdit(passwordPage);
+    passwordEdit->setEchoMode(QLineEdit::Password);
+    passwordEdit->setPlaceholderText(QStringLiteral("输入解压密码"));
+    passwordForm->addRow(passwordEnabled, passwordEdit);
+    auto *autoPassword = new QCheckBox(QStringLiteral("自动输入密码"), passwordPage);
+    auto *needPassword = new QCheckBox(QStringLiteral("提取压缩包需要密码"), passwordPage);
+    auto *noExtract = new QCheckBox(QStringLiteral("禁止提取文件"), passwordPage);
+    auto *useVariable = new QCheckBox(QStringLiteral("使用变量"), passwordPage);
+    passwordForm->addRow(autoPassword);
+    passwordForm->addRow(needPassword);
+    passwordForm->addRow(noExtract);
+    passwordForm->addRow(useVariable);
+    QObject::connect(passwordEnabled, &QCheckBox::toggled, passwordEdit, &QWidget::setEnabled);
+    passwordEdit->setEnabled(false);
+    tabs->addTab(passwordPage, QStringLiteral("密码限制"));
     auto *splashPage = new QWidget(tabs);
     auto *splashForm = new QFormLayout(splashPage);
     splashForm->setContentsMargins(22, 20, 22, 20);
@@ -345,6 +367,19 @@ int main(int argc, char **argv) {
     addChecks(QStringLiteral("配置管理"), {QStringLiteral("工具开机运行"), QStringLiteral("保存数据"), QStringLiteral("右键关联时自动制作"), QStringLiteral("版本"), QStringLiteral("完成后退出"), QStringLiteral("完成后打开目录")});
     optionChecks.value(QStringLiteral("允许多开"))->setChecked(true);
     optionChecks.value(QStringLiteral("删除释放文件"))->setChecked(true);
+    auto *builderStartup = optionChecks.value(QStringLiteral("工具开机运行"));
+    QObject::connect(topCheck, &QCheckBox::toggled, &window, [&window](bool enabled) {
+        window.setWindowFlag(Qt::WindowStaysOnTopHint, enabled);
+        window.show();
+    });
+    QObject::connect(builderStartup, &QCheckBox::toggled, &window, [](bool enabled) {
+        QSettings settings(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"), QSettings::NativeFormat);
+        const auto key = QStringLiteral("SindrePackApp");
+        if (enabled) settings.setValue(key, QCoreApplication::applicationFilePath().replace('/', '\\'));
+        else settings.remove(key);
+    });
+    tipsCheck->setToolTip(QStringLiteral("显示控件的功能提示"));
+    registerCheck->setToolTip(QStringLiteral("将 Sindre Pack 注册到资源管理器右键菜单"));
     root->addWidget(tabs, 1);
 
     QObject::connect(advancedButton, &QPushButton::clicked, &window, [tabs, advancedButton] {
@@ -428,6 +463,7 @@ int main(int argc, char **argv) {
         request.splash_path = splash->text().toStdWString();
         request.popup_url = popupUrl->text().toStdWString();
         request.popup_text = popupText->text().toStdWString();
+        if (passwordEnabled->isChecked()) request.archive_password = passwordEdit->text().toStdWString();
         if (useIcon->isChecked()) request.icon_path = icon->text().toStdWString();
         if (useVersion->isChecked()) request.product_version = version->text().toStdWString();
         progress->setValue(20);
